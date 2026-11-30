@@ -15,7 +15,8 @@ export default createEvent({
         }
 
         const name = String(payload?.name ?? '').trim() || 'anônimo'
+        const room = String(payload?.room ?? 'geral').trim()
 
-        await context.notify('chat:message', { name, text: text.slice(0, 500), sentAt: Date.now() })
+        await context.notify('chat:message', { name, room, text: text.slice(0, 500), sentAt: Date.now() })
     }
 })

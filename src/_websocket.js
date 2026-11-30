@@ -16,11 +16,13 @@ program
     .name('websocket')
     .description('Servidor WebSocket: segura as conexões dos clients e distribui eventos pelo RabbitMQ')
     .option('--exchange <exchange>', 'Nome do exchange fanout que este servidor assina')
+    .option('--results <results>', 'Nome do exchange fanout de resultados (ex: imagens processadas)')
     .option('--port <port>', 'Porta do servidor WebSocket')
     .parse(process.argv)
 
 const options = program.opts()
 const exchange = options.exchange || 'notifications'
+const resultsExchange = options.results || 'results'
 const port = Number(options.port || 3001)
 
 const events = await loadEvents(path.join(__dirname, 'app', 'Events'))
@@ -60,11 +62,27 @@ io.on('connection', (socket) => {
     })
 })
 
-// Volta do exchange: cria a fila dinâmica DESTE servidor e entrega aos SEUS clients conectados
+// Volta do exchange principal: distribui eventos de chat para os clients
 await rabbit.subscribe(exchange, (event, payload) => {
     // A lista de presença das réplicas é só informação de conexão: não vai direto para a tela
     if (event === 'presence:instance') {
         presence.receive(payload)
+        return
+    }
+
+    // Se o payload tem room, entrega só para quem está nessa sala
+    if (payload?.room) {
+        io.to(payload.room).emit(event, payload)
+        return
+    }
+
+    io.emit(event, payload)
+})
+
+// Volta do exchange de resultados: entrega resultados processados pelo worker (ex: chat:image)
+await rabbit.subscribe(resultsExchange, (event, payload) => {
+    if (payload?.room) {
+        io.to(payload.room).emit(event, payload)
         return
     }
 

@@ -18,12 +18,18 @@ export function createJob({ name, handle }) {
             throw new Error('dispatch requer o nome do job como string.')
         }
 
+        // Só abre a conexão se ainda não estava aberta; assim o dispatch chamado
+        // de dentro do websocket não fecha a conexão que o servidor já estava usando
+        const wasConnected = rabbit.isConnected()
+
         await rabbit.connect()
 
         try {
             return await rabbit.publish(queue, { job: name, payload }, options)
         } finally {
-            await rabbit.close()
+            if (!wasConnected) {
+                await rabbit.close()
+            }
         }
     }
 

@@ -84,6 +84,27 @@ services:
         aliases:
           - nodeworker_host
 
+  #NODE WORKER IMAGES
+  nodeworker-images-container:
+    build:
+      context: .
+      dockerfile: docker/node-worker/Dockerfile
+    command: ["--queue", "images"]
+    env_file:
+      - .env
+      - .env.docker
+    volumes:
+      - ./src:/app
+      - nodemodules-volume:/app/node_modules
+    depends_on:
+      - rabbitmq-container
+    environment:
+      RABBITMQ_HOST: rabbitmq_host
+      RABBITMQ_PORT: 5672
+    restart: unless-stopped
+    networks:
+      - app-network
+
   #NODE WEBSOCKET
   nodewebsocket-container:
     build:
