@@ -207,6 +207,15 @@ h1 .accent{ color: var(--accent); }
 .container .mount-badge.bottom{ top: 100%; }
 .container .mount-badge.lit{ border-color: var(--flow); box-shadow: 0 0 0 2px var(--flow); }
 .lg-bind{ display: inline-block; width: 22px; height: 12px; border: 1.5px solid var(--node-border); border-radius: 4px; margin-right: 6px; vertical-align: middle; }
+/* boundary (grupo de containers, ex.: os workers): contorno tracejado por baixo dos containers do grupo */
+.item.container.boundary{
+  z-index: 3; align-items: flex-start; justify-content: flex-start;
+  background: color-mix(in srgb, var(--node-bg) 28%, transparent); border: 2px dashed var(--node-border);
+  padding: 7px 12px; cursor: pointer;
+}
+.item.container.boundary:hover{ transform: none; }
+.bnd-title{ font-family: var(--font-mono); font-weight: 700; font-size: .62em; letter-spacing: -.02em; color: var(--ink); opacity: .85; text-align: left; }
+.item.container.boundary .mount-badge{ z-index: 2; }
 .container.ephemeral{ border-style: dashed; border-width: 3px; background: transparent; }
 .container.ephemeral small{ color: var(--muted); }
 .lg-ephemeral{ border-style: dashed !important; background: transparent !important; }
@@ -214,7 +223,7 @@ h1 .accent{ color: var(--accent); }
   background: var(--surface); border: 2px solid var(--ink); border-radius: 12px; font-weight: 700;
 }
 .client .addr{ display: block; font-family: var(--font-mono); font-weight: 500; font-size: clamp(.5rem, .8vw, .8rem); color: var(--muted); }
-.client[data-id="phone"], .client[data-id="peer"]{ border: 2px dashed var(--lan-border); flex-direction: column; }
+.client[data-id="phone"], .client[data-id="peer"], .client[data-id="bedrock"]{ border: 2px dashed var(--lan-border); flex-direction: column; }
 .port{
   background: var(--port-bg); color: var(--port-ink); border-radius: 8px;
   font-family: var(--font-mono); font-weight: 700; font-size: clamp(.55rem, .9vw, .9rem);
@@ -355,7 +364,7 @@ h1 .accent{ color: var(--accent); }
 /* ── celular: layout vertical, palco fixo de 660 px (o desktop não muda) ── */
 .stage > svg.netshape.netshape-m{ display: none; }
 @media (max-width: 700px){
-  .stage{ min-width: 0; width: 660px; height: 1610px; aspect-ratio: auto; }
+  .stage{ min-width: 0; width: 660px; height: 1730px; aspect-ratio: auto; }
   .stage > *{
     left: calc(var(--x) * 1px); top: calc(var(--y) * 1px);
     width: calc(var(--w) * 1px); height: calc(var(--h) * 1px);
@@ -383,10 +392,17 @@ h1 .accent{ color: var(--accent); }
   .stage > [data-id="prometheus"]{ --x:24 !important;--y:1130 !important;--w:280 !important;--h:100 !important; }
   .stage > [data-id="nodeworker"]{ --x:356 !important;--y:1130 !important;--w:280 !important;--h:100 !important; }
   .stage > [data-id="nodecommand"]{ --x:24 !important;--y:1260 !important;--w:280 !important;--h:100 !important; }
-  .stage > [data-id="phone"]{ --x:24 !important;--y:1470 !important;--w:190 !important;--h:72 !important; }
-  .stage > [data-id="peer"]{ --x:240 !important;--y:1470 !important;--w:230 !important;--h:72 !important; }
-  .stage > .host-box{ --x:0 !important;--y:0 !important;--w:660 !important;--h:1390 !important; }
-  .stage > .lan-box{ --x:0 !important;--y:1410 !important;--w:660 !important;--h:190 !important; }
+  .stage > [data-id="phone"]{ --x:24 !important;--y:1590 !important;--w:190 !important;--h:72 !important; }
+  .stage > [data-id="peer"]{ --x:240 !important;--y:1590 !important;--w:230 !important;--h:72 !important; }
+  .stage > [data-id="bedrock"]{ --x:480 !important;--y:1590 !important;--w:160 !important;--h:72 !important; }
+  .stage > [data-id="harness"]{ --x:180 !important;--y:50 !important;--w:166 !important;--h:56 !important; }
+  .stage > [data-id="p3003"]{ --x:516 !important;--y:984 !important;--w:112 !important;--h:32 !important; }
+  .stage > [data-id="nodeassistant"]{ --x:356 !important;--y:705 !important;--w:280 !important;--h:100 !important; }
+  .stage > [data-id="nodeworkersave"]{ --x:24 !important;--y:1390 !important;--w:280 !important;--h:100 !important; }
+  .stage > [data-id="workers"]{ display: none !important; }
+  .stage > [data-id="nodemcp"]{ --x:356 !important;--y:1260 !important;--w:280 !important;--h:100 !important; }
+  .stage > .host-box{ --x:0 !important;--y:0 !important;--w:660 !important;--h:1510 !important; }
+  .stage > .lan-box{ --x:0 !important;--y:1530 !important;--w:660 !important;--h:190 !important; }
   .stage > .host-title{ --x:28 !important;--y:14 !important;--w:300 !important;--h:30 !important; }
   .stage > svg.netshape{ display: none; }
   .stage > svg.netshape.netshape-m{ display: block; }

@@ -13,10 +13,14 @@
     'b-15672': [[99, 134], [345, 134], [345, 870]],
     'tools-6375': [[644, 78], [644, 992]],
     'tools-6789': [[340, 78], [340, 118], [11, 118], [11, 870]],
-    'peer-8080': [[355, 1435], [15, 1435], [15, 290]],
-    'phone-8080': [[119, 1450], [19, 1450], [19, 300]],
-    'peer-5172': [[400, 1440], [650, 1440], [650, 298]],
-    'nginx-ws': [[322, 430], [322, 625]]
+    'peer-8080': [[355, 1555], [15, 1555], [15, 290]],
+    'phone-8080': [[119, 1570], [19, 1570], [19, 300]],
+    'peer-5172': [[400, 1560], [650, 1560], [650, 298]],
+    'nginx-ws': [[322, 430], [322, 625]],
+    'harness-3003': [[265, 125], [655, 125], [655, 1000]],
+    'assistant-bedrock': [[649, 755], [649, 1626]],
+    'assistant-mcp': [[640, 755], [640, 1310]],
+    'assistant-rabbit': [[360, 870]]
   };
   function pointsOf(edge){
     if(!mobileMq.matches){ return edge.points || []; }
@@ -87,6 +91,18 @@
     { id: 'worker-rabbit', persist: true, from: 'nodeworker', to: 'rabbitmq', kind: 'net' },
     { id: 'worker-pg', from: 'nodeworker', to: 'postgres', kind: 'net' },
     { id: 'worker-es', pool: true, from: 'nodeworker', to: 'elasticsearch', kind: 'net' },
+    /* worker da fila save-message (SaveMessageJob): consome a fila e grava a mensagem no Postgres */
+    { id: 'save-rabbit', persist: true, from: 'nodeworkersave', to: 'rabbitmq', kind: 'net' },
+    { id: 'save-pg', from: 'nodeworkersave', to: 'postgres', kind: 'net' },
+    /* servidor MCP e o worker do @ia */
+    { id: 'harness-3003', from: 'harness', to: 'p3003', kind: 'port' },
+    { id: '3003-mcp', from: 'p3003', to: 'nodemcp', kind: 'port' },
+    { id: 'mcp-pg', from: 'nodemcp', to: 'postgres', kind: 'net', points: [[1500, 885], [1500, 396]] },
+    { id: 'assistant-mcp', from: 'nodeassistant', to: 'nodemcp', kind: 'net' },
+    { id: 'assistant-rabbit', persist: true, from: 'nodeassistant', to: 'rabbitmq', kind: 'net', points: [[1972, 600], [1040, 600], [1040, 396]] },
+    /* o sentido da ENTREGA do job (só nos cenários): o RabbitMQ entrega a fila assistant ao worker, que a consome pela conexão persistente acima */
+    { id: 'rabbit-assistant', scenarioOnly: true, from: 'rabbitmq', to: 'nodeassistant', kind: 'net', points: [[1052, 396], [1052, 614], [1955, 614]] },
+    { id: 'assistant-bedrock', from: 'nodeassistant', to: 'bedrock', kind: 'net', points: [[2090, 720], [2090, 1216]] },
 
 
     { id: 'm-nginx-public', from: 'nginx', to: 'v-public', kind: 'vol', flow: 'in', src: 'mb-nginx-public' },
@@ -102,8 +118,8 @@
     { id: 'm-web-nm', from: 'nodeweb', to: 'v-nodemodules', kind: 'vol', flow: 'in', src: 'mb-web-nm' },
     { id: 'm-cmd-src', from: 'nodecommand', to: 'b-src', kind: 'vol', flow: 'in' , anchor: 'mb-cmd-src' },
     { id: 'm-cmd-nm', from: 'nodecommand', to: 'v-nodemodules', kind: 'vol', flow: 'in', src: 'mb-cmd-nm' },
-    { id: 'm-worker-src', from: 'nodeworker', to: 'b-src', kind: 'vol', flow: 'in' , anchor: 'mb-worker-src' },
-    { id: 'm-worker-nm', from: 'nodeworker', to: 'v-nodemodules', kind: 'vol', flow: 'in', src: 'mb-worker-nm' },
+    { id: 'm-worker-src', from: 'workers', to: 'b-src', kind: 'vol', flow: 'in' , anchor: 'mb-worker-src' },
+    { id: 'm-worker-nm', from: 'workers', to: 'v-nodemodules', kind: 'vol', flow: 'in', src: 'mb-worker-nm' },
     { id: 'm-ws-src', from: 'nodewebsocket', to: 'b-src', kind: 'vol', flow: 'in' , anchor: 'mb-ws-src' },
     { id: 'm-ws-nm', from: 'nodewebsocket', to: 'v-nodemodules', kind: 'vol', flow: 'in', src: 'mb-ws-nm' },
     { id: 'm-pg-vol', from: 'postgres', to: 'v-postgres', kind: 'vol', flow: 'both', src: 'mb-pg-vol' },
@@ -126,7 +142,11 @@
     nodeweb: { t: 'nodeweb-container', d: [['imagem', 'build docker/node-web (node:25)'], ['entry point', 'nodemon _web.js (Express na 3000)'], ['redes', 'edge-network + data-network (ponte)'], ['hostname', 'nodeweb_host'], ['montagens', './src → /app · public-volume → /app/public · nodemodules-volume → /app/node_modules']], p: 'API, views EJS e busca. Fala com postgres_host:5432, rabbitmq_host:5672 (dispatch de jobs), elasticsearch_host:9200 (busca) e redis_host:6379 (cache do relatório). Expõe /metrics (prom-client) para o Prometheus coletar: o nginx devolve 404 a esse caminho de fora. Não tem porta no host: só o nginx chega nele.' },
     nodecommand: { t: 'nodecommand-container (efêmero)', d: [['imagem', 'build docker/node-command (node:25)'], ['entry point', 'node _command.js (migrate, seed, create-example-job...)'], ['redes', 'data-network'], ['hostname', 'nodecommand_host'], ['montagens', './src → /app · nodemodules-volume → /app/node_modules'], ['ciclo de vida', 'sobe, executa um comando e some (run --rm)']], p: 'Não fica rodando: docker compose run --rm nodecommand-container migrate cria o container, executa o comando e o remove. Tem acesso a Postgres, RabbitMQ, Elastic e Redis (migrations, seeds, carga inicial do índice, limpar o cache).' },
     nodewebsocket: { t: 'nodewebsocket-container', d: [['imagem', 'build docker/node-websocket (node:25)'], ['entry point', 'nodemon _websocket.js --exchange notifications --port 3001'], ['redes', 'edge-network + data-network (ponte)'], ['hostname', 'nodewebsocket_host (porta 3001 só dentro da rede)'], ['montagens', './src → /app · nodemodules-volume → /app/node_modules']], p: 'Mantém os túneis WebSocket (Socket.IO) abertos com os navegadores e é consumer do exchange fanout do RabbitMQ: cada Event do cliente vira publish no exchange, e a cópia que volta na fila exclusiva deste servidor vira io.emit para os clients dele. Só conecta e distribui eventos: o trabalho pesado (como processar uma imagem) vai para o nodeworker pelo mesmo RabbitMQ. Cada instância cria a sua fila dinâmica nos exchanges notifications e results. Sem porta no host: o nginx repassa o Upgrade (location /socket.io/). Escala com --scale nodewebsocket-container=N.' },
-    nodeworker: { t: 'nodeworker-container', d: [['imagem', 'build docker/node-worker (node:25)'], ['entry point', 'nodemon _worker.js (fila default)'], ['redes', 'data-network'], ['hostname', 'nodeworker_host'], ['montagens', './src → /app · nodemodules-volume → /app/node_modules']], p: 'Consome a fila do RabbitMQ e executa os jobs de app/Jobs, como o SyncUserElasticJob: lê o usuário no Postgres e grava no Elasticsearch. Também fala com o Redis (por exemplo, invalidar o cache). Também recebe o trabalho pesado que o websocket não deve fazer (ex.: processar a imagem enviada no chat, fila images) e publica o resultado em outro exchange. No compose há um segundo container da MESMA imagem, o nodeworkersavemessage-container, que consome a fila save-message: o SaveMessageJob grava cada mensagem do chat (ip, name, message, date) no Postgres.' },
+    nodemcp: { t: 'nodemcp-container', d: [['imagem', 'build docker/node-mcp (node:25)'], ['entry point', 'nodemon _mcp.js --transport http --port 3003'], ['porta', '3003 → 3003 (host → container)'], ['redes', 'data-network'], ['hostname', 'nodemcp_host:3003'], ['montagens', './src → /app · nodemodules-volume → /app/node_modules']], p: 'O servidor MCP: mais um entrypoint do projeto (como _web.js, _websocket.js e _worker.js). A unidade de execução é a Tool (app/Tools). Responde tools/list ("o que sabe fazer?") e tools/call ("execute esta Tool"); cada Tool chama um Service ou Model e consulta o Postgres. É PASSIVO: não tem IA dentro, só espera ser chamado, pelo harness (porta 3003 do host) ou pelo worker do @ia (nodemcp_host:3003, pela data-network). Fora do nginx de propósito: um provedor externo exigiria URL pública em HTTPS e autenticação.' },
+    nodeassistant: { t: 'nodeworkerassistant-container', d: [['imagem', 'build docker/node-worker (node:25), a MESMA do nodeworker'], ['entry point', 'nodemon _worker.js --queue assistant'], ['redes', 'data-network'], ['hostname', 'nodeworkerassistant_host'], ['variáveis', 'MCP_URL · AWS_ACCESS_KEY_ID · AWS_SECRET_ACCESS_KEY · AWS_REGION · BEDROCK_MODEL_ID (do .env)'], ['montagens', './src → /app · nodemodules-volume → /app/node_modules']], p: 'O agente do @ia. Consome a fila assistant do RabbitMQ (AskAssistantJob) e faz o papel de cliente MCP: lista as Tools no nodemcp, pergunta ao Claude no AWS Bedrock (internet, HTTPS) o que fazer, executa a Tool que ele pedir e repete até ele responder. Publica a resposta no exchange notifications, como o usuário bot, e o nodewebsocket entrega ao chat. Trabalho de segundos: por isso é de um worker, não do websocket.' },
+    workers: { t: 'workers (mesma imagem, uma fila por container)', d: [['imagem', 'build docker/node-worker (node:25), a mesma para os três'], ['entry point', 'nodemon _worker.js --queue <fila>'], ['containers', 'nodeworker-container (fila default) · nodeworkersavemessage-container (save-message) · nodeworkerassistant-container (assistant)'], ['redes', 'data-network'], ['montagens', './src → /app · nodemodules-volume → /app/node_modules (as mesmas nos três)']], p: 'O padrão da Aula 10 em ação: o websocket e o controller só entregam jobs ao RabbitMQ; quem trabalha são workers. A imagem é uma só; o que muda é o argumento --queue, e cada container consome a sua fila e executa os jobs de app/Jobs. Escalar uma fila é subir mais containers dela; isolar uma fila lenta (como a do @ia, que espera o Claude) evita que ela trave as outras.' },
+    nodeworkersave: { t: 'nodeworkersavemessage-container', d: [['imagem', 'build docker/node-worker (node:25)'], ['entry point', 'nodemon _worker.js --queue save-message'], ['redes', 'data-network'], ['hostname', 'nodeworkersavemessage_host'], ['montagens', './src → /app · nodemodules-volume → /app/node_modules']], p: 'Consome a fila save-message: o Event chat:message do websocket entrega o SaveMessageJob e este worker grava cada mensagem do chat (ip, name, message, date) na tabela messages do Postgres, fora do túnel.' },
+    nodeworker: { t: 'nodeworker-container', d: [['imagem', 'build docker/node-worker (node:25)'], ['entry point', 'nodemon _worker.js (fila default)'], ['redes', 'data-network'], ['hostname', 'nodeworker_host'], ['montagens', './src → /app · nodemodules-volume → /app/node_modules']], p: 'Consome a fila do RabbitMQ e executa os jobs de app/Jobs, como o SyncUserElasticJob: lê o usuário no Postgres e grava no Elasticsearch. Também fala com o Redis (por exemplo, invalidar o cache). Também recebe o trabalho pesado que o websocket não deve fazer (ex.: processar a imagem enviada no chat, fila images) e publica o resultado em outro exchange. Faz parte do boundary workers: a MESMA imagem roda em mais dois containers, um por fila (save-message e assistant).' },
     vitehmr: { t: 'nodevitehmr-container', d: [['imagem', 'build docker/node-vite-hmr (node:25)'], ['porta', '5172 no host → 5172'], ['montagens', './src/resources → /app/resources · nodemodules-volume → /app/node_modules']], p: 'Servidor de desenvolvimento do Vite com HMR: o navegador abre localhost:5172 e vê as mudanças do TypeScript na hora.' },
     vitecompiler: { t: 'nodevitecompiler-container', d: [['imagem', 'build docker/node24-vite-compiler (node:24)'], ['entry point', 'vite build --watch'], ['montagens', './src/resources → /app/resources · public-volume → /app/public · nodemodules-volume → /app/node_modules']], p: 'Não é servidor: compila resources/ (do seu PC) para public/ (public-volume), que o nginx serve e o nodeweb lê (manifest do helper vite()).' },
     grafana: { t: 'grafana-container', d: [['imagem', 'grafana/grafana:12.1.0'], ['redes', 'edge-network + data-network (ponte)'], ['porta', '3002 → 3000 (GRAFANA_PORT)'], ['hostname', 'grafana_host'], ['montagens', 'grafana-volume → /var/lib/grafana · ./docker/grafana/provisioning → /etc/grafana/provisioning']], p: 'Só MOSTRA: não guarda métrica nenhuma. Sobe com duas fontes de dados prontas (provisioning): o Prometheus (req/s, p95, hit ratio do cache) e o Postgres (a tabela messages: o log das mensagens do chat e as mensagens por minuto). Login: admin / GRAFANA_PASSWORD (padrão admin). Fica nas duas redes: na borda para você abrir no navegador, nos dados para alcançar o Prometheus e o Postgres.' },
@@ -145,10 +165,13 @@
     'b-prom-conf': { t: './docker/prometheus/prometheus.yml (arquivo do seu PC)', p: 'Diz ao Prometheus quem coletar: o job nodeweb em nodeweb_host:3000, a cada 5 s.' },
     p5672: { t: 'Porta 5672 → 5672', p: 'AMQP do RabbitMQ publicado no host, para quem roda Node fora do Docker. Dentro da rede, o acesso é rabbitmq_host:5672.' },
     p15672: { t: 'Porta 15672 → 15672', p: 'Painel web do RabbitMQ: http://localhost:15672, com o usuário e a senha do .env.' },
+    p3003: { t: 'Porta 3003 → 3003', p: 'ports: "${MCP_PORT:-3003}:3003". O harness (Claude Code, Cursor...) conecta em http://localhost:3003/mcp. Não passa pelo nginx e não tem autenticação: só serve ao seu PC. Para um provedor externo seria preciso URL pública em HTTPS e token.' },
+    harness: { t: 'Harness (no host)', p: 'Claude Code, Cursor, Kiro...: o ambiente da IA na sua máquina. Contém o cliente MCP: conecta no servidor MCP pela porta 3003, faz tools/list e tools/call, e a LLM (no provedor) decide quais Tools usar. Cliente ativo; o servidor MCP é passivo.' },
+    bedrock: { t: 'AWS Bedrock (provedor da LLM)', p: 'O provedor: roda o Claude na infraestrutura da AWS, na internet. O worker do @ia chama a API Converse (HTTPS) com as credenciais do .env e a lista de Tools. Não subimos modelo nenhum: a LLM é o servidor de outra empresa.' },
     p6375: { t: 'Porta 6375 → 6379', p: 'ports: "6375:6379". Do host, o Redis está em localhost:6375 (redis-cli, RedisInsight); dentro da rede, em redis_host:6379. Sem senha: cuidado com a rede da sala.' },
     p6789: { t: 'Porta 6789 → 5432', p: 'ports: "6789:5432". Do host, o banco está em localhost:6789; dentro da rede, em postgres_host:5432.' },
     'v-public': { t: 'public-volume (volume interno)', p: 'O vite-compiler escreve o build em /app/public; o nginx lê em /var/www; o nodeweb lê em /app/public (manifest.json do helper vite()). O mesmo volume, em três containers, com caminhos diferentes.' },
-    'v-nodemodules': { t: 'nodemodules-volume (volume interno)', p: 'O node_modules dos 5 containers Node. Criado uma vez: dependência nova exige docker volume rm fe-2026_nodemodules-volume antes do up --build.' },
+    'v-nodemodules': { t: 'nodemodules-volume (volume interno)', p: 'O node_modules dos containers Node (web, websocket, workers, command, mcp e Vite). Criado uma vez: dependência nova exige docker volume rm fe-2026_nodemodules-volume antes do up --build.' },
     'v-postgres': { t: 'postgres-volume (volume interno)', p: 'Os dados do Postgres, em /var/lib/postgresql.' },
     'v-rabbitmq': { t: 'rabbitmq-volume (volume interno)', p: 'Filas e usuário do RabbitMQ (o usuário é criado só na primeira subida).' },
     'v-elastic': { t: 'elastic-volume (volume interno)', p: 'Os índices do Elasticsearch, em /usr/share/elasticsearch/data.' },
@@ -184,12 +207,25 @@
       { e: ['b-8080-t', 'phone-8080-t', 'peer-8080-t', '8080-nginx-t', 'nginx-ws'], x: 'O React abre o túnel: um GET com Upgrade: websocket entra pela 8080 e o nginx o repassa (location /socket.io/) para nodewebsocket_host:3001. O servidor responde 101 Switching Protocols e a MESMA conexão passa a trocar frames nos dois sentidos: é o túnel, aberto pelo cliente, que fica aberto enquanto a aba estiver aberta.' },
       { e: ['nginx-ws', 'ws-rabbit'], x: 'O aluno envia chat:message pelo túnel. O Event não entrega nada na tela: o nodewebsocket publica a mensagem no exchange fanout notifications do RabbitMQ (rabbitmq_host:5672).' },
       { e: ['ws-rabbit', 'nginx-ws', '8080-nginx-t', 'b-8080-t', 'phone-8080-t', 'peer-8080-t'], x: 'O exchange copia a mensagem para a fila dinâmica de CADA instância do nodewebsocket (cada uma cria a sua ao subir). Cada instância consome a sua fila e faz io.emit: a mensagem volta pelo túnel (nodewebsocket → nginx → navegador) a todos os alunos conectados nela, inclusive o autor.' },
-      { e: ['ws-rabbit', 'worker-rabbit', 'worker-pg'], x: 'Depois de notificar, o Event também faz o dispatch do SaveMessageJob na fila save-message do RabbitMQ (rabbitmq_host:5672) e segue: o websocket não grava nada. Um worker (container nodeworkersavemessage, mesma imagem do nodeworker) consome essa fila e grava ip, name, message e date na tabela messages do Postgres (postgres_host:5432), fora do túnel.' }
+      { e: ['ws-rabbit', 'save-rabbit', 'save-pg'], x: 'Depois de notificar, o Event também faz o dispatch do SaveMessageJob na fila save-message do RabbitMQ (rabbitmq_host:5672) e segue: o websocket não grava nada. Um worker (container nodeworkersavemessage, mesma imagem do nodeworker) consome essa fila e grava ip, name, message e date na tabela messages do Postgres (postgres_host:5432), fora do túnel.' }
     ]},
     websocketpesado: { t: 'WebSocket · evento pesado (upload de imagem → worker)', steps: [
       { e: ['b-8080-t', 'phone-8080-t', 'peer-8080-t', '8080-nginx-t', 'nginx-ws'], x: 'O aluno envia uma imagem no chat: o arquivo vai por HTTP para o storage e o React emite chat:image pelo túnel só com a referência. O nodewebsocket NÃO processa nada pesado: o Node tem um fio só, e uma conta pesada ali congelaria todos os túneis daquele servidor. Ele só conecta e distribui eventos.' },
       { e: ['ws-rabbit', 'worker-rabbit'], x: 'O Event faz o dispatch de um job na fila images do RabbitMQ (rabbitmq_host:5672) e responde chat:image:queued na hora. O nodeworker, outro container no MESMO RabbitMQ, consome a fila images: valida, redimensiona e gera a miniatura. O pesado roda ali, fora do websocket.' },
       { e: ['worker-rabbit', 'ws-rabbit', 'nginx-ws', '8080-nginx-t', 'b-8080-t', 'phone-8080-t', 'peer-8080-t'], x: 'Terminou: o worker publica o resultado em OUTRO exchange, o results. Cada instância do nodewebsocket tem a sua fila dinâmica ligada a esse exchange: o fanout copia o resultado para todas, e cada uma faz io.emit aos seus clients pelo túnel. Todos os alunos veem a imagem, e o chat nunca parou.' }
+    ]},
+    mcp: { t: 'Servidor MCP · harness local (Claude Code)', steps: [
+      { e: ['harness-3003', '3003-mcp'], x: 'O harness (Claude Code, Cursor...) está no seu PC e conecta no servidor MCP pela porta publicada 3003 (http://localhost:3003/mcp). Ao conectar, faz tools/list ("o que você sabe fazer?") e recebe as Tools do nodemcp com a description e o schema de cada uma. Sem nginx e sem HTTPS: só o seu PC chega.' },
+      { e: ['harness-3003', '3003-mcp', 'mcp-pg'], x: 'Você pergunta "quem mais fala no chat?". A LLM (no provedor) escolhe a Tool ranking_do_chat pela description; o harness envia tools/call. O nodemcp executa a Tool, que chama o Service e consulta o Postgres (postgres_host:5432), e devolve o resultado ao harness. O servidor MCP é passivo: quem decide é o agente.' }
+    ]},
+    ia: { t: '@ia no chat (worker + MCP + Bedrock)', steps: [
+      { e: ['b-8080-t', 'phone-8080-t', 'peer-8080-t', '8080-nginx-t', 'nginx-ws'], x: 'O aluno digita "@ia pergunta" no chat. A mensagem sobe pelo túnel WebSocket como qualquer outra (8080 → nginx → nodewebsocket).' },
+      { e: ['ws-rabbit'], x: 'O Event chat:message publica a mensagem no exchange (a pergunta aparece na sala para todos), faz o dispatch do SaveMessageJob e, como começa com @ia, também do AskAssistantJob na fila assistant do RabbitMQ (rabbitmq_host:5672). O websocket não espera o Claude: leva segundos.' },
+      { e: ['assistant-rabbit', 'rabbit-assistant'], x: 'O RabbitMQ entrega o job da fila assistant ao worker nodeworkerassistant (mesma imagem do nodeworker, outra fila): é a seta que desce até ele. O worker já está conectado e consome a fila pela conexão persistente (o RabbitMQ empurra, ninguém fica perguntando); a conexão é a linha tracejada roxa, que o worker abre. Não há ligação direta do websocket ao worker: quem liga os dois é a fila.' },
+      { e: ['assistant-mcp'], x: 'O worker é o CLIENTE MCP do projeto: conecta no nodemcp (nodemcp_host:3003, pela data-network) e faz tools/list para descobrir as Tools.' },
+      { e: ['assistant-bedrock'], x: 'Entrega ao Claude, no AWS Bedrock (internet, HTTPS), a pergunta e a lista de Tools. O Claude decide: responder sozinho ou pedir uma Tool (ex.: ranking_do_chat, listar_usuarios, pesquisar_wikipedia).' },
+      { e: ['assistant-mcp', 'mcp-pg'], x: 'O Claude pediu uma Tool: o worker envia tools/call ao nodemcp, que executa a Tool, consulta o Postgres (postgres_host:5432) e devolve o resultado. O worker repassa ao Claude, que escreve a resposta.' },
+      { e: ['assistant-rabbit', 'ws-rabbit', 'nginx-ws', '8080-nginx-t', 'b-8080-t', 'phone-8080-t', 'peer-8080-t'], x: 'O worker publica a resposta no mesmo exchange notifications, como o usuário bot "🤖 ia". O exchange copia para cada nodewebsocket, que faz io.emit pelo túnel: todos veem a resposta no chat, com as Tools usadas.' }
     ]},
     cache: { t: 'HTTP API · relatório com cache (GET /api/relatorio)', steps: [
       { e: ['b-8080', 'phone-8080', 'peer-8080', '8080-nginx', 'nginx-web', 'web-redis'], x: 'O botão "Disparar 50 requisições" do chat faz GET /api/relatorio: entra pela 8080, o nginx passa para nodeweb_host:3000 e o controller pergunta primeiro ao Redis (redis_host:6379), o cache-aside. Se a resposta já está lá (HIT), volta direto da memória com X-Cache: HIT e o Postgres nem é tocado.' },
@@ -217,6 +253,8 @@
     postgres: ['m-pg-vol'],
     nodeweb: ['m-web-nm'],
     nodeworker: ['m-worker-nm'],
+    nodeworkersave: ['m-worker-nm'],
+    nodeassistant: ['m-worker-nm'],
     nodecommand: ['m-cmd-nm'],
     vitehmr: ['m-hmr-nm'],
     vitecompiler: ['m-compiler-nm'],

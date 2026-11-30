@@ -33,6 +33,8 @@
       <button type="button" class="btn" data-scenario="observabilidade">Observabilidade (Prometheus + Grafana)</button>
       <button type="button" class="btn" data-scenario="websocket">WebSocket · chat (túnel)</button>
       <button type="button" class="btn" data-scenario="websocketpesado">WebSocket · evento pesado (worker)</button>
+      <button type="button" class="btn" data-scenario="mcp">Servidor MCP · harness local (Claude Code)</button>
+      <button type="button" class="btn" data-scenario="ia">@ia no chat (worker + MCP + Bedrock)</button>
             <button type="button" class="btn" data-scenario="hmr">Vite HMR</button>
       <button type="button" class="btn" data-scenario="migration">migration</button>
     </div>
@@ -42,7 +44,7 @@
     <div class="stage" id="stage">
 
       <div class="host-box" style="--x:0;--y:0;--w:2100;--h:1050"></div>
-      <div class="lan-box" style="--x:0;--y:1090;--w:2100;--h:200"><span class="lan-title">Rede local (Wi-Fi) · outros dispositivos: fora do seu PC e fora das redes edge e data</span></div>
+      <div class="lan-box" style="--x:0;--y:1090;--w:2100;--h:200"><span class="lan-title">Fora do seu PC: rede local (Wi-Fi) e internet · fora das redes edge e data</span></div>
 
       <span class="host-title" style="--x:28;--y:18;--w:300;--h:40">Host (seu PC)</span>
 
@@ -52,14 +54,14 @@
         <rect class="net-data" x="685" y="200" width="1395" height="785" rx="18"/>
         <rect class="net-edge" x="200" y="400" width="900" height="585" rx="18"/>
         <text class="net-label edge" x="224" y="968">edge-network</text>
-        <text class="net-label data" x="2060" y="968" text-anchor="end">data-network</text>
+        <text class="net-label data" x="2060" y="244" text-anchor="end">data-network</text>
       </svg>
 
-      <svg class="netshape netshape-m" viewBox="0 0 660 1610" preserveAspectRatio="none" aria-hidden="true">
+      <svg class="netshape netshape-m" viewBox="0 0 660 1730" preserveAspectRatio="none" aria-hidden="true">
         <rect class="net-edge" x="14" y="255" width="632" height="570" rx="18"/>
-        <rect class="net-data" x="14" y="555" width="632" height="830" rx="18"/>
+        <rect class="net-data" x="14" y="555" width="632" height="950" rx="18"/>
         <text class="net-label edge" x="636" y="284" text-anchor="end">edge-network</text>
-        <text class="net-label data" x="636" y="1375" text-anchor="end">data-network</text>
+        <text class="net-label data" x="636" y="1495" text-anchor="end">data-network</text>
       </svg>
 
       <!-- clientes no host -->
@@ -68,6 +70,10 @@
       <div class="item client" data-id="phone" tabindex="0" style="--x:60;--y:1180;--w:190;--h:72">Celular<span class="addr">Wi-Fi · 192.168.x.x</span></div>
       <div class="item client" data-id="peer" tabindex="0" style="--x:330;--y:1180;--w:230;--h:72">PC de colega<span class="addr">mesma rede · 192.168.x.x</span></div>
       <div class="item client" data-id="tools" tabindex="0" style="--x:820;--y:40;--w:300;--h:58">psql · DBeaver · Node local</div>
+      <!-- o harness (Claude Code, Cursor...) roda no seu PC e é o cliente do servidor MCP -->
+      <div class="item client" data-id="harness" tabindex="0" style="--x:1835;--y:1008;--w:215;--h:36">harness · Claude Code</div>
+      <!-- o provedor da LLM: fora do PC, na internet -->
+      <div class="item client" data-id="bedrock" tabindex="0" style="--x:1780;--y:1180;--w:280;--h:72">AWS Bedrock<span class="addr">Claude · internet (HTTPS)</span></div>
 
       <!-- containers -->
       <div class="item container" data-id="nginx" tabindex="0" style="--x:232;--y:430;--w:440;--h:130">nginx<span class="addr">nginx-container:80</span><span class="mount-badge top" data-mb="mb-nginx-aulas" style="left:22%">./aulas:/var/www/aulas</span><span class="mount-badge top" data-mb="mb-nginx-logs" style="left:68%">./src/logs/nginx:/var/log/nginx</span><span class="mount-badge bottom vol" data-mb="mb-nginx-public" style="left:20%">public-volume<br>:/var/www</span></div>
@@ -79,10 +85,15 @@
       <div class="item container" data-id="vitecompiler" tabindex="0" style="--x:262;--y:790;--w:300;--h:130">vite-compiler<span class="addr">nodevitecompiler-container</span><span class="mount-badge top vol" data-mb="mb-compiler-public" style="left:22%">public-volume<br>:/app/public</span><span class="mount-badge bottom" data-mb="mb-compiler-resources" style="left:26%">./src/resources<br>:/app/resources</span><span class="mount-badge bottom vol" data-mb="mb-compiler-nm" style="left:74%">nodemodules-volume<br>:/app/node_modules</span></div>
       <div class="item container" data-id="nodeweb" tabindex="0" style="--x:730;--y:430;--w:270;--h:120">nodeweb<span class="addr">nodeweb_host:3000</span><span class="mount-badge top vol" data-mb="mb-web-public" style="left:20%">public-volume<br>:/app/public</span><span class="mount-badge bottom" data-mb="mb-web-src" style="left:76%">./src:/app</span><span class="mount-badge bottom vol" data-mb="mb-web-nm" style="left:28%">nodemodules-volume<br>:/app/node_modules</span></div>
       <div class="item container ephemeral" data-id="nodecommand" tabindex="0" style="--x:1530;--y:430;--w:270;--h:140">nodecommand<span class="addr">nodecommand_host</span><small>efêmero: run --rm</small><span class="mount-badge bottom" data-mb="mb-cmd-src" style="left:25%">./src:/app</span><span class="mount-badge bottom vol" data-mb="mb-cmd-nm" style="left:72%">nodemodules-volume<br>:/app/node_modules</span></div>
-      <div class="item container" data-id="nodeworker" tabindex="0" style="--x:1530;--y:640;--w:270;--h:140">nodeworker<span class="addr">nodeworker_host</span><span class="mount-badge bottom" data-mb="mb-worker-src" style="left:25%">./src:/app</span><span class="mount-badge bottom vol" data-mb="mb-worker-nm" style="left:72%">nodemodules-volume<br>:/app/node_modules</span></div>
+      <!-- boundary dos workers: a MESMA imagem (docker/node-worker), um container por fila; compartilham ./src e node_modules -->
+      <div class="item container boundary" data-id="workers" tabindex="0" style="--x:1520;--y:630;--w:545;--h:170"><span class="bnd-title">workers · mesma imagem, uma fila por container</span><span class="mount-badge bottom" data-mb="mb-worker-src" style="left:22%">./src:/app</span><span class="mount-badge bottom vol" data-mb="mb-worker-nm" style="left:56%">nodemodules-volume<br>:/app/node_modules</span></div>
+      <div class="item container" data-id="nodeworker" tabindex="0" style="--x:1530;--y:672;--w:165;--h:100">worker default<span class="addr">fila default</span></div>
+      <div class="item container" data-id="nodeworkersave" tabindex="0" style="--x:1710;--y:672;--w:165;--h:100">worker save-message<span class="addr">fila save-message</span></div>
+      <div class="item container" data-id="nodeassistant" tabindex="0" style="--x:1890;--y:672;--w:165;--h:100">worker assistant<span class="addr">fila assistant · @ia</span></div>
       <div class="item container" data-id="grafana" tabindex="0" style="--x:730;--y:790;--w:270;--h:120">grafana<span class="addr">grafana_host:3000</span><small>só mostra</small><span class="mount-badge bottom" data-mb="mb-grafana-prov" style="left:20%">provisioning<br>:/etc/grafana/<br>provisioning</span><span class="mount-badge bottom vol" data-mb="mb-grafana-vol" style="left:78%">grafana-volume<br>:/var/lib/grafana</span></div>
       <div class="item container" data-id="prometheus" tabindex="0" style="--x:1190;--y:730;--w:270;--h:120">prometheus<span class="addr">prometheus_host:9090</span><small>coleta e guarda</small><span class="mount-badge bottom" data-mb="mb-prom-conf" style="left:22%">prometheus.yml<br>:/etc/prometheus/<br>prometheus.yml</span><span class="mount-badge bottom vol" data-mb="mb-prom-vol" style="left:80%">prometheus-volume<br>:/prometheus</span></div>
       <div class="item container" data-id="nodewebsocket" tabindex="0" style="--x:730;--y:600;--w:270;--h:120">nodewebsocket<span class="addr">nodewebsocket_host:3001</span><small>túnel · Socket.IO</small><span class="mount-badge bottom" data-mb="mb-ws-src" style="left:25%">./src:/app</span><span class="mount-badge bottom vol" data-mb="mb-ws-nm" style="left:72%">nodemodules-volume<br>:/app/node_modules</span></div>
+      <div class="item container" data-id="nodemcp" tabindex="0" style="--x:1830;--y:830;--w:230;--h:110">nodemcp<span class="addr">nodemcp_host:3003</span><small>servidor MCP · Tools</small></div>
 
       <!-- portas publicadas (host → container), na borda da rede -->
       <div class="item port" data-id="p8080" tabindex="0" style="--x:124;--y:479;--w:104;--h:32">8080 → 80</div>
@@ -93,6 +104,7 @@
       <div class="item port" data-id="p9090" tabindex="0" style="--x:10;--y:940;--w:112;--h:32">9090 → 9090</div>
       <div class="item port" data-id="p6789" tabindex="0" style="--x:1290;--y:184;--w:120;--h:32">6789 → 5432</div>
       <div class="item port" data-id="p6375" tabindex="0" style="--x:1830;--y:184;--w:120;--h:32">6375 → 6379</div>
+      <div class="item port" data-id="p3003" tabindex="0" style="--x:1886;--y:962;--w:112;--h:32">3003 → 3003</div>
 
       <!-- volumes internos (named volumes), na borda -->
       <div class="item volume" data-id="v-rabbitmq" tabindex="0" style="--x:728;--y:174;--w:52;--h:52"><span class="icon"></span><span class="mount-label above"><b>rabbitmq-volume</b></span></div>

@@ -30,7 +30,7 @@
   <p class="meta">
     <span><i class="fa-solid fa-folder"></i> src/ · docker/</span>
     <span><i class="fa-solid fa-calendar-days"></i> 30/11/2026</span>
-    <span><i class="fa-solid fa-wrench"></i> 15 etapas</span>
+    <span><i class="fa-solid fa-wrench"></i> 16 etapas</span>
   </p>
 </header>
 
@@ -39,7 +39,7 @@
       <span class="icon"><i class="fa-solid fa-circle-info"></i></span>
       <div>
         <strong>O que está aplicado e o que não foi testado</strong>
-        <p>As etapas 1 a 15 estão <strong>aplicadas em src/ e docker/</strong>, conferidas com <code class="inline">node --check</code> e <code class="inline">tsc --noEmit</code>. <strong>Testado no Docker</strong>: o <code class="inline">tools/list</code> do <code class="inline">nodemcp</code> e o fluxo completo por um client socket.io (mensagem <code class="inline">@ia</code> → job → Claude → Tools → resposta do bot no chat). <strong>Não testado</strong>: o menu e a bolha no navegador, o limite por IP e a conexão de um harness externo em <code class="inline">http://localhost:3003/mcp</code>.</p>
+        <p>As etapas 1 a 16 estão <strong>aplicadas em src/ e docker/</strong>, conferidas com <code class="inline">node --check</code> e <code class="inline">tsc --noEmit</code>. <strong>Testado no Docker</strong>: o <code class="inline">tools/list</code> do <code class="inline">nodemcp</code> e o fluxo completo por um client socket.io (mensagem <code class="inline">@ia</code> → job → Claude → Tools → resposta do bot no chat). <strong>Não testado</strong>: o menu e a bolha no navegador, o limite por IP e a conexão de um harness externo em <code class="inline">http://localhost:3003/mcp</code>.</p>
       </div>
     </div>
 <section class="toc">
@@ -69,8 +69,11 @@
       <li value="13"><a href="#etapa-13">Container nodeworkerassistant, MCP_URL e credenciais da AWS no .env</a></li>
       <li value="14"><a href="#etapa-14">O @ia no chat: menu de @ com Enter e a resposta do usuário bot</a></li>
     </ol></div>
+    <div class="toc-group"><h3>Documentação</h3><ol>
+      <li value="15"><a href="#etapa-15">O diagrama da rede Docker: nodemcp, o worker do @ia, o harness, a porta 3003 e o Bedrock</a></li>
+    </ol></div>
     <div class="toc-group"><h3>Timeline</h3><ol>
-      <li value="15"><a href="#etapa-15">Os botões da Aula 12 na timeline</a></li>
+      <li value="16"><a href="#etapa-16">Os botões da Aula 12 na timeline</a></li>
     </ol></div>
   </div>
 </section>
@@ -587,7 +590,7 @@
       </div>
       <div class="why-card">
         <h4>Fora do diagrama por enquanto</h4>
-        <p>A caixa nodemcp e o chip 3003 ainda NÃO estão no diagrama da rede Docker (aulas/rede-docker).</p>
+        <p>A caixa nodemcp e o chip 3003 estão no diagrama da rede Docker (última etapa).</p>
       </div>
     </div>
 
@@ -1371,7 +1374,236 @@
   <!-- ETAPA 15 -->
   <div class="entry" id="etapa-15">
     <div class="entry-dot">15</div>
-    <div class="entry-date">Etapa 15 · Timeline</div>
+    <div class="entry-date">Etapa 15 · Documentação</div>
+    <h2>O diagrama da rede Docker: nodemcp, o worker do @ia, o harness, a porta 3003 e o Bedrock</h2>
+    <p class="sub">O servidor MCP e o worker do @ia entram no desenho, com a porta 3003, o harness no seu PC e o AWS Bedrock na internet, mais dois cenários animados; os três workers ficam menores dentro de um boundary.</p>
+
+    <div class="diff">
+      <div class="diff-head">aulas/rede-docker/index.html</div>
+      <div class="line ctx">        &lt;button type="button" class="btn" data-scenario="websocketpesado"&gt;WebSocket · evento pesado (worker)&lt;/button&gt;</div>
+      <div class="line add">+       &lt;button type="button" class="btn" data-scenario="mcp"&gt;Servidor MCP · harness local (Claude Code)&lt;/button&gt;</div>
+      <div class="line add">+       &lt;button type="button" class="btn" data-scenario="ia"&gt;@ia no chat (worker + MCP + Bedrock)&lt;/button&gt;</div>
+      <div class="line ctx">              &lt;button type="button" class="btn" data-scenario="hmr"&gt;Vite HMR&lt;/button&gt;</div>
+      <div class="line ctx">  ...</div>
+      <div class="line ctx">        &lt;div class="host-box" style="--x:0;--y:0;--w:2100;--h:1050"&gt;&lt;/div&gt;</div>
+      <div class="line rem">-       &lt;div class="lan-box" style="--x:0;--y:1090;--w:2100;--h:200"&gt;&lt;span class="lan-title"&gt;Rede local (Wi-Fi) · outros dispositivos: fora do seu PC e fora das redes edge e data&lt;/span&gt;&lt;/div&gt;</div>
+      <div class="line add">+       &lt;div class="lan-box" style="--x:0;--y:1090;--w:2100;--h:200"&gt;&lt;span class="lan-title"&gt;Fora do seu PC: rede local (Wi-Fi) e internet · fora das redes edge e data&lt;/span&gt;&lt;/div&gt;</div>
+      <div class="line ctx"></div>
+      <div class="line ctx">  ...</div>
+      <div class="line ctx">          &lt;text class="net-label edge" x="224" y="968"&gt;edge-network&lt;/text&gt;</div>
+      <div class="line rem">-         &lt;text class="net-label data" x="2060" y="968" text-anchor="end"&gt;data-network&lt;/text&gt;</div>
+      <div class="line add">+         &lt;text class="net-label data" x="2060" y="244" text-anchor="end"&gt;data-network&lt;/text&gt;</div>
+      <div class="line ctx">        &lt;/svg&gt;</div>
+      <div class="line ctx"></div>
+      <div class="line rem">-       &lt;svg class="netshape netshape-m" viewBox="0 0 660 1610" preserveAspectRatio="none" aria-hidden="true"&gt;</div>
+      <div class="line add">+       &lt;svg class="netshape netshape-m" viewBox="0 0 660 1730" preserveAspectRatio="none" aria-hidden="true"&gt;</div>
+      <div class="line ctx">          &lt;rect class="net-edge" x="14" y="255" width="632" height="570" rx="18"/&gt;</div>
+      <div class="line rem">-         &lt;rect class="net-data" x="14" y="555" width="632" height="830" rx="18"/&gt;</div>
+      <div class="line add">+         &lt;rect class="net-data" x="14" y="555" width="632" height="950" rx="18"/&gt;</div>
+      <div class="line ctx">          &lt;text class="net-label edge" x="636" y="284" text-anchor="end"&gt;edge-network&lt;/text&gt;</div>
+      <div class="line rem">-         &lt;text class="net-label data" x="636" y="1375" text-anchor="end"&gt;data-network&lt;/text&gt;</div>
+      <div class="line add">+         &lt;text class="net-label data" x="636" y="1495" text-anchor="end"&gt;data-network&lt;/text&gt;</div>
+      <div class="line ctx">        &lt;/svg&gt;</div>
+      <div class="line ctx">  ...</div>
+      <div class="line ctx">        &lt;div class="item client" data-id="tools" tabindex="0" style="--x:820;--y:40;--w:300;--h:58"&gt;psql · DBeaver · Node local&lt;/div&gt;</div>
+      <div class="line add">+       &lt;!-- o harness (Claude Code, Cursor...) roda no seu PC e é o cliente do servidor MCP --&gt;</div>
+      <div class="line add">+       &lt;div class="item client" data-id="harness" tabindex="0" style="--x:1835;--y:1008;--w:215;--h:36"&gt;harness · Claude Code&lt;/div&gt;</div>
+      <div class="line add">+       &lt;!-- o provedor da LLM: fora do PC, na internet --&gt;</div>
+      <div class="line add">+       &lt;div class="item client" data-id="bedrock" tabindex="0" style="--x:1780;--y:1180;--w:280;--h:72"&gt;AWS Bedrock&lt;span class="addr"&gt;Claude · internet (HTTPS)&lt;/span&gt;&lt;/div&gt;</div>
+      <div class="line ctx"></div>
+      <div class="line ctx">  ...</div>
+      <div class="line ctx">        &lt;div class="item container ephemeral" data-id="nodecommand" tabindex="0" style="--x:1530;--y:430;--w:270;--h:140"&gt;nodecommand&lt;span class="addr"&gt;nodecommand_host&lt;/span&gt;&lt;small&gt;efêmero: run --rm&lt;/small&gt;&lt;span class="mount-badge bottom" data-mb="mb-cmd-src" style="left:25%"&gt;./src:/app&lt;/span&gt;&lt;span class="mount-badge bottom vol" data-mb="mb-cmd-nm" style="left:72%"&gt;nodemodules-volume&lt;br&gt;:/app/node_modules&lt;/span&gt;&lt;/div&gt;</div>
+      <div class="line rem">-       &lt;div class="item container" data-id="nodeworker" tabindex="0" style="--x:1530;--y:640;--w:270;--h:140"&gt;nodeworker&lt;span class="addr"&gt;nodeworker_host&lt;/span&gt;&lt;span class="mount-badge bottom" data-mb="mb-worker-src" style="left:25%"&gt;./src:/app&lt;/span&gt;&lt;span class="mount-badge bottom vol" data-mb="mb-worker-nm" style="left:72%"&gt;nodemodules-volume&lt;br&gt;:/app/node_modules&lt;/span&gt;&lt;/div&gt;</div>
+      <div class="line add">+       &lt;!-- boundary dos workers: a MESMA imagem (docker/node-worker), um container por fila; compartilham ./src e node_modules --&gt;</div>
+      <div class="line add">+       &lt;div class="item container boundary" data-id="workers" tabindex="0" style="--x:1520;--y:630;--w:545;--h:170"&gt;&lt;span class="bnd-title"&gt;workers · mesma imagem, uma fila por container&lt;/span&gt;&lt;span class="mount-badge bottom" data-mb="mb-worker-src" style="left:22%"&gt;./src:/app&lt;/span&gt;&lt;span class="mount-badge bottom vol" data-mb="mb-worker-nm" style="left:56%"&gt;nodemodules-volume&lt;br&gt;:/app/node_modules&lt;/span&gt;&lt;/div&gt;</div>
+      <div class="line add">+       &lt;div class="item container" data-id="nodeworker" tabindex="0" style="--x:1530;--y:672;--w:165;--h:100"&gt;worker default&lt;span class="addr"&gt;fila default&lt;/span&gt;&lt;/div&gt;</div>
+      <div class="line add">+       &lt;div class="item container" data-id="nodeworkersave" tabindex="0" style="--x:1710;--y:672;--w:165;--h:100"&gt;worker save-message&lt;span class="addr"&gt;fila save-message&lt;/span&gt;&lt;/div&gt;</div>
+      <div class="line add">+       &lt;div class="item container" data-id="nodeassistant" tabindex="0" style="--x:1890;--y:672;--w:165;--h:100"&gt;worker assistant&lt;span class="addr"&gt;fila assistant · @ia&lt;/span&gt;&lt;/div&gt;</div>
+      <div class="line ctx">        &lt;div class="item container" data-id="grafana" tabindex="0" style="--x:730;--y:790;--w:270;--h:120"&gt;grafana&lt;span class="addr"&gt;grafana_host:3000&lt;/span&gt;&lt;small&gt;só mostra&lt;/small&gt;&lt;span class="mount-badge bottom" data-mb="mb-grafana-prov" style="left:20%"&gt;provisioning&lt;br&gt;:/etc/grafana/&lt;br&gt;provisioning&lt;/span&gt;&lt;span class="mount-badge bottom vol" data-mb="mb-grafana-vol" style="left:78%"&gt;grafana-volume&lt;br&gt;:/var/lib/grafana&lt;/span&gt;&lt;/div&gt;</div>
+      <div class="line ctx">  ...</div>
+      <div class="line ctx">        &lt;div class="item container" data-id="nodewebsocket" tabindex="0" style="--x:730;--y:600;--w:270;--h:120"&gt;nodewebsocket&lt;span class="addr"&gt;nodewebsocket_host:3001&lt;/span&gt;&lt;small&gt;túnel · Socket.IO&lt;/small&gt;&lt;span class="mount-badge bottom" data-mb="mb-ws-src" style="left:25%"&gt;./src:/app&lt;/span&gt;&lt;span class="mount-badge bottom vol" data-mb="mb-ws-nm" style="left:72%"&gt;nodemodules-volume&lt;br&gt;:/app/node_modules&lt;/span&gt;&lt;/div&gt;</div>
+      <div class="line add">+       &lt;div class="item container" data-id="nodemcp" tabindex="0" style="--x:1830;--y:830;--w:230;--h:110"&gt;nodemcp&lt;span class="addr"&gt;nodemcp_host:3003&lt;/span&gt;&lt;small&gt;servidor MCP · Tools&lt;/small&gt;&lt;/div&gt;</div>
+      <div class="line ctx"></div>
+      <div class="line ctx">  ...</div>
+      <div class="line ctx">        &lt;div class="item port" data-id="p6375" tabindex="0" style="--x:1830;--y:184;--w:120;--h:32"&gt;6375 → 6379&lt;/div&gt;</div>
+      <div class="line add">+       &lt;div class="item port" data-id="p3003" tabindex="0" style="--x:1886;--y:962;--w:112;--h:32"&gt;3003 → 3003&lt;/div&gt;</div>
+      <div class="line ctx"></div>
+    </div>
+
+    <div class="diff">
+      <div class="diff-head">assets/rede-docker.js</div>
+      <div class="line ctx">      'tools-6789': [[340, 78], [340, 118], [11, 118], [11, 870]],</div>
+      <div class="line rem">-     'peer-8080': [[355, 1435], [15, 1435], [15, 290]],</div>
+      <div class="line rem">-     'phone-8080': [[119, 1450], [19, 1450], [19, 300]],</div>
+      <div class="line rem">-     'peer-5172': [[400, 1440], [650, 1440], [650, 298]],</div>
+      <div class="line rem">-     'nginx-ws': [[322, 430], [322, 625]]</div>
+      <div class="line add">+     'peer-8080': [[355, 1555], [15, 1555], [15, 290]],</div>
+      <div class="line add">+     'phone-8080': [[119, 1570], [19, 1570], [19, 300]],</div>
+      <div class="line add">+     'peer-5172': [[400, 1560], [650, 1560], [650, 298]],</div>
+      <div class="line add">+     'nginx-ws': [[322, 430], [322, 625]],</div>
+      <div class="line add">+     'harness-3003': [[265, 125], [655, 125], [655, 1000]],</div>
+      <div class="line add">+     'assistant-bedrock': [[649, 755], [649, 1626]],</div>
+      <div class="line add">+     'assistant-mcp': [[640, 755], [640, 1310]],</div>
+      <div class="line add">+     'assistant-rabbit': [[360, 870]]</div>
+      <div class="line ctx">    };</div>
+      <div class="line ctx">  ...</div>
+      <div class="line ctx">      { id: 'worker-es', pool: true, from: 'nodeworker', to: 'elasticsearch', kind: 'net' },</div>
+      <div class="line add">+     /* worker da fila save-message (SaveMessageJob): consome a fila e grava a mensagem no Postgres */</div>
+      <div class="line add">+     { id: 'save-rabbit', persist: true, from: 'nodeworkersave', to: 'rabbitmq', kind: 'net' },</div>
+      <div class="line add">+     { id: 'save-pg', from: 'nodeworkersave', to: 'postgres', kind: 'net' },</div>
+      <div class="line add">+     /* servidor MCP e o worker do @ia */</div>
+      <div class="line add">+     { id: 'harness-3003', from: 'harness', to: 'p3003', kind: 'port' },</div>
+      <div class="line add">+     { id: '3003-mcp', from: 'p3003', to: 'nodemcp', kind: 'port' },</div>
+      <div class="line add">+     { id: 'mcp-pg', from: 'nodemcp', to: 'postgres', kind: 'net', points: [[1500, 885], [1500, 396]] },</div>
+      <div class="line add">+     { id: 'assistant-mcp', from: 'nodeassistant', to: 'nodemcp', kind: 'net' },</div>
+      <div class="line add">+     { id: 'assistant-rabbit', persist: true, from: 'nodeassistant', to: 'rabbitmq', kind: 'net', points: [[1972, 600], [1040, 600], [1040, 396]] },</div>
+      <div class="line add">+     /* o sentido da ENTREGA do job (só nos cenários): o RabbitMQ entrega a fila assistant ao worker, que a consome pela conexão persistente acima */</div>
+      <div class="line add">+     { id: 'rabbit-assistant', scenarioOnly: true, from: 'rabbitmq', to: 'nodeassistant', kind: 'net', points: [[1052, 396], [1052, 614], [1955, 614]] },</div>
+      <div class="line add">+     { id: 'assistant-bedrock', from: 'nodeassistant', to: 'bedrock', kind: 'net', points: [[2090, 720], [2090, 1216]] },</div>
+      <div class="line ctx"></div>
+      <div class="line ctx">  ...</div>
+      <div class="line ctx">      { id: 'm-cmd-nm', from: 'nodecommand', to: 'v-nodemodules', kind: 'vol', flow: 'in', src: 'mb-cmd-nm' },</div>
+      <div class="line rem">-     { id: 'm-worker-src', from: 'nodeworker', to: 'b-src', kind: 'vol', flow: 'in' , anchor: 'mb-worker-src' },</div>
+      <div class="line rem">-     { id: 'm-worker-nm', from: 'nodeworker', to: 'v-nodemodules', kind: 'vol', flow: 'in', src: 'mb-worker-nm' },</div>
+      <div class="line add">+     { id: 'm-worker-src', from: 'workers', to: 'b-src', kind: 'vol', flow: 'in' , anchor: 'mb-worker-src' },</div>
+      <div class="line add">+     { id: 'm-worker-nm', from: 'workers', to: 'v-nodemodules', kind: 'vol', flow: 'in', src: 'mb-worker-nm' },</div>
+      <div class="line ctx">      { id: 'm-ws-src', from: 'nodewebsocket', to: 'b-src', kind: 'vol', flow: 'in' , anchor: 'mb-ws-src' },</div>
+      <div class="line ctx">  ...</div>
+      <div class="line ctx">      nodewebsocket: { t: 'nodewebsocket-container', d: [['imagem', 'build docker/node-websocket (node:25)'], ['entry point', 'nodemon _websocket.js --exchange notifications --port 3001'], ['redes', 'edge-network + data-network (ponte)'], ['hostname', 'nodewebsocket_host (porta 3001 só dentro da rede)'], ['montagens', './src → /app · nodemodules-volume → /app/node_modules']], p: 'Mantém os túneis WebSocket (Socket.IO) abertos com os navegadores e é consumer do exchange fanout do RabbitMQ: cada Event do cliente vira publish no exchange, e a cópia que volta na fila exclusiva deste servidor vira io.emit para os clients dele. Só conecta e distribui eventos: o trabalho pesado (como processar uma imagem) vai para o nodeworker pelo mesmo RabbitMQ. Cada instância cria a sua fila dinâmica nos exchanges notifications e results. Sem porta no host: o nginx repassa o Upgrade (location /socket.io/). Escala com --scale nodewebsocket-container=N.' },</div>
+      <div class="line rem">-     nodeworker: { t: 'nodeworker-container', d: [['imagem', 'build docker/node-worker (node:25)'], ['entry point', 'nodemon _worker.js (fila default)'], ['redes', 'data-network'], ['hostname', 'nodeworker_host'], ['montagens', './src → /app · nodemodules-volume → /app/node_modules']], p: 'Consome a fila do RabbitMQ e executa os jobs de app/Jobs, como o SyncUserElasticJob: lê o usuário no Postgres e grava no Elasticsearch. Também fala com o Redis (por exemplo, invalidar o cache). Também recebe o trabalho pesado que o websocket não deve fazer (ex.: processar a imagem enviada no chat, fila images) e publica o resultado em outro exchange. No compose há um segundo container da MESMA imagem, o nodeworkersavemessage-container, que consome a fila save-message: o SaveMessageJob grava cada mensagem do chat (ip, name, message, date) no Postgres.' },</div>
+      <div class="line add">+     nodemcp: { t: 'nodemcp-container', d: [['imagem', 'build docker/node-mcp (node:25)'], ['entry point', 'nodemon _mcp.js --transport http --port 3003'], ['porta', '3003 → 3003 (host → container)'], ['redes', 'data-network'], ['hostname', 'nodemcp_host:3003'], ['montagens', './src → /app · nodemodules-volume → /app/node_modules']], p: 'O servidor MCP: mais um entrypoint do projeto (como _web.js, _websocket.js e _worker.js). A unidade de execução é a Tool (app/Tools). Responde tools/list ("o que sabe fazer?") e tools/call ("execute esta Tool"); cada Tool chama um Service ou Model e consulta o Postgres. É PASSIVO: não tem IA dentro, só espera ser chamado, pelo harness (porta 3003 do host) ou pelo worker do @ia (nodemcp_host:3003, pela data-network). Fora do nginx de propósito: um provedor externo exigiria URL pública em HTTPS e autenticação.' },</div>
+      <div class="line add">+     nodeassistant: { t: 'nodeworkerassistant-container', d: [['imagem', 'build docker/node-worker (node:25), a MESMA do nodeworker'], ['entry point', 'nodemon _worker.js --queue assistant'], ['redes', 'data-network'], ['hostname', 'nodeworkerassistant_host'], ['variáveis', 'MCP_URL · AWS_ACCESS_KEY_ID · AWS_SECRET_ACCESS_KEY · AWS_REGION · BEDROCK_MODEL_ID (do .env)'], ['montagens', './src → /app · nodemodules-volume → /app/node_modules']], p: 'O agente do @ia. Consome a fila assistant do RabbitMQ (AskAssistantJob) e faz o papel de cliente MCP: lista as Tools no nodemcp, pergunta ao Claude no AWS Bedrock (internet, HTTPS) o que fazer, executa a Tool que ele pedir e repete até ele responder. Publica a resposta no exchange notifications, como o usuário bot, e o nodewebsocket entrega ao chat. Trabalho de segundos: por isso é de um worker, não do websocket.' },</div>
+      <div class="line add">+     workers: { t: 'workers (mesma imagem, uma fila por container)', d: [['imagem', 'build docker/node-worker (node:25), a mesma para os três'], ['entry point', 'nodemon _worker.js --queue &lt;fila&gt;'], ['containers', 'nodeworker-container (fila default) · nodeworkersavemessage-container (save-message) · nodeworkerassistant-container (assistant)'], ['redes', 'data-network'], ['montagens', './src → /app · nodemodules-volume → /app/node_modules (as mesmas nos três)']], p: 'O padrão da Aula 10 em ação: o websocket e o controller só entregam jobs ao RabbitMQ; quem trabalha são workers. A imagem é uma só; o que muda é o argumento --queue, e cada container consome a sua fila e executa os jobs de app/Jobs. Escalar uma fila é subir mais containers dela; isolar uma fila lenta (como a do @ia, que espera o Claude) evita que ela trave as outras.' },</div>
+      <div class="line add">+     nodeworkersave: { t: 'nodeworkersavemessage-container', d: [['imagem', 'build docker/node-worker (node:25)'], ['entry point', 'nodemon _worker.js --queue save-message'], ['redes', 'data-network'], ['hostname', 'nodeworkersavemessage_host'], ['montagens', './src → /app · nodemodules-volume → /app/node_modules']], p: 'Consome a fila save-message: o Event chat:message do websocket entrega o SaveMessageJob e este worker grava cada mensagem do chat (ip, name, message, date) na tabela messages do Postgres, fora do túnel.' },</div>
+      <div class="line add">+     nodeworker: { t: 'nodeworker-container', d: [['imagem', 'build docker/node-worker (node:25)'], ['entry point', 'nodemon _worker.js (fila default)'], ['redes', 'data-network'], ['hostname', 'nodeworker_host'], ['montagens', './src → /app · nodemodules-volume → /app/node_modules']], p: 'Consome a fila do RabbitMQ e executa os jobs de app/Jobs, como o SyncUserElasticJob: lê o usuário no Postgres e grava no Elasticsearch. Também fala com o Redis (por exemplo, invalidar o cache). Também recebe o trabalho pesado que o websocket não deve fazer (ex.: processar a imagem enviada no chat, fila images) e publica o resultado em outro exchange. Faz parte do boundary workers: a MESMA imagem roda em mais dois containers, um por fila (save-message e assistant).' },</div>
+      <div class="line ctx">      vitehmr: { t: 'nodevitehmr-container', d: [['imagem', 'build docker/node-vite-hmr (node:25)'], ['porta', '5172 no host → 5172'], ['montagens', './src/resources → /app/resources · nodemodules-volume → /app/node_modules']], p: 'Servidor de desenvolvimento do Vite com HMR: o navegador abre localhost:5172 e vê as mudanças do TypeScript na hora.' },</div>
+      <div class="line ctx">  ...</div>
+      <div class="line ctx">      p15672: { t: 'Porta 15672 → 15672', p: 'Painel web do RabbitMQ: http://localhost:15672, com o usuário e a senha do .env.' },</div>
+      <div class="line add">+     p3003: { t: 'Porta 3003 → 3003', p: 'ports: "${MCP_PORT:-3003}:3003". O harness (Claude Code, Cursor...) conecta em http://localhost:3003/mcp. Não passa pelo nginx e não tem autenticação: só serve ao seu PC. Para um provedor externo seria preciso URL pública em HTTPS e token.' },</div>
+      <div class="line add">+     harness: { t: 'Harness (no host)', p: 'Claude Code, Cursor, Kiro...: o ambiente da IA na sua máquina. Contém o cliente MCP: conecta no servidor MCP pela porta 3003, faz tools/list e tools/call, e a LLM (no provedor) decide quais Tools usar. Cliente ativo; o servidor MCP é passivo.' },</div>
+      <div class="line add">+     bedrock: { t: 'AWS Bedrock (provedor da LLM)', p: 'O provedor: roda o Claude na infraestrutura da AWS, na internet. O worker do @ia chama a API Converse (HTTPS) com as credenciais do .env e a lista de Tools. Não subimos modelo nenhum: a LLM é o servidor de outra empresa.' },</div>
+      <div class="line ctx">      p6375: { t: 'Porta 6375 → 6379', p: 'ports: "6375:6379". Do host, o Redis está em localhost:6375 (redis-cli, RedisInsight); dentro da rede, em redis_host:6379. Sem senha: cuidado com a rede da sala.' },</div>
+      <div class="line ctx">  ...</div>
+      <div class="line ctx">      'v-public': { t: 'public-volume (volume interno)', p: 'O vite-compiler escreve o build em /app/public; o nginx lê em /var/www; o nodeweb lê em /app/public (manifest.json do helper vite()). O mesmo volume, em três containers, com caminhos diferentes.' },</div>
+      <div class="line rem">-     'v-nodemodules': { t: 'nodemodules-volume (volume interno)', p: 'O node_modules dos 5 containers Node. Criado uma vez: dependência nova exige docker volume rm fe-2026_nodemodules-volume antes do up --build.' },</div>
+      <div class="line add">+     'v-nodemodules': { t: 'nodemodules-volume (volume interno)', p: 'O node_modules dos containers Node (web, websocket, workers, command, mcp e Vite). Criado uma vez: dependência nova exige docker volume rm fe-2026_nodemodules-volume antes do up --build.' },</div>
+      <div class="line ctx">      'v-postgres': { t: 'postgres-volume (volume interno)', p: 'Os dados do Postgres, em /var/lib/postgresql.' },</div>
+      <div class="line ctx">  ...</div>
+      <div class="line ctx">        { e: ['ws-rabbit', 'nginx-ws', '8080-nginx-t', 'b-8080-t', 'phone-8080-t', 'peer-8080-t'], x: 'O exchange copia a mensagem para a fila dinâmica de CADA instância do nodewebsocket (cada uma cria a sua ao subir). Cada instância consome a sua fila e faz io.emit: a mensagem volta pelo túnel (nodewebsocket → nginx → navegador) a todos os alunos conectados nela, inclusive o autor.' },</div>
+      <div class="line rem">-       { e: ['ws-rabbit', 'worker-rabbit', 'worker-pg'], x: 'Depois de notificar, o Event também faz o dispatch do SaveMessageJob na fila save-message do RabbitMQ (rabbitmq_host:5672) e segue: o websocket não grava nada. Um worker (container nodeworkersavemessage, mesma imagem do nodeworker) consome essa fila e grava ip, name, message e date na tabela messages do Postgres (postgres_host:5432), fora do túnel.' }</div>
+      <div class="line add">+       { e: ['ws-rabbit', 'save-rabbit', 'save-pg'], x: 'Depois de notificar, o Event também faz o dispatch do SaveMessageJob na fila save-message do RabbitMQ (rabbitmq_host:5672) e segue: o websocket não grava nada. Um worker (container nodeworkersavemessage, mesma imagem do nodeworker) consome essa fila e grava ip, name, message e date na tabela messages do Postgres (postgres_host:5432), fora do túnel.' }</div>
+      <div class="line ctx">      ]},</div>
+      <div class="line ctx">  ...</div>
+      <div class="line ctx">        { e: ['worker-rabbit', 'ws-rabbit', 'nginx-ws', '8080-nginx-t', 'b-8080-t', 'phone-8080-t', 'peer-8080-t'], x: 'Terminou: o worker publica o resultado em OUTRO exchange, o results. Cada instância do nodewebsocket tem a sua fila dinâmica ligada a esse exchange: o fanout copia o resultado para todas, e cada uma faz io.emit aos seus clients pelo túnel. Todos os alunos veem a imagem, e o chat nunca parou.' }</div>
+      <div class="line add">+     ]},</div>
+      <div class="line add">+     mcp: { t: 'Servidor MCP · harness local (Claude Code)', steps: [</div>
+      <div class="line add">+       { e: ['harness-3003', '3003-mcp'], x: 'O harness (Claude Code, Cursor...) está no seu PC e conecta no servidor MCP pela porta publicada 3003 (http://localhost:3003/mcp). Ao conectar, faz tools/list ("o que você sabe fazer?") e recebe as Tools do nodemcp com a description e o schema de cada uma. Sem nginx e sem HTTPS: só o seu PC chega.' },</div>
+      <div class="line add">+       { e: ['harness-3003', '3003-mcp', 'mcp-pg'], x: 'Você pergunta "quem mais fala no chat?". A LLM (no provedor) escolhe a Tool ranking_do_chat pela description; o harness envia tools/call. O nodemcp executa a Tool, que chama o Service e consulta o Postgres (postgres_host:5432), e devolve o resultado ao harness. O servidor MCP é passivo: quem decide é o agente.' }</div>
+      <div class="line add">+     ]},</div>
+      <div class="line add">+     ia: { t: '@ia no chat (worker + MCP + Bedrock)', steps: [</div>
+      <div class="line add">+       { e: ['b-8080-t', 'phone-8080-t', 'peer-8080-t', '8080-nginx-t', 'nginx-ws'], x: 'O aluno digita "@ia pergunta" no chat. A mensagem sobe pelo túnel WebSocket como qualquer outra (8080 → nginx → nodewebsocket).' },</div>
+      <div class="line add">+       { e: ['ws-rabbit'], x: 'O Event chat:message publica a mensagem no exchange (a pergunta aparece na sala para todos), faz o dispatch do SaveMessageJob e, como começa com @ia, também do AskAssistantJob na fila assistant do RabbitMQ (rabbitmq_host:5672). O websocket não espera o Claude: leva segundos.' },</div>
+      <div class="line add">+       { e: ['assistant-rabbit', 'rabbit-assistant'], x: 'O RabbitMQ entrega o job da fila assistant ao worker nodeworkerassistant (mesma imagem do nodeworker, outra fila): é a seta que desce até ele. O worker já está conectado e consome a fila pela conexão persistente (o RabbitMQ empurra, ninguém fica perguntando); a conexão é a linha tracejada roxa, que o worker abre. Não há ligação direta do websocket ao worker: quem liga os dois é a fila.' },</div>
+      <div class="line add">+       { e: ['assistant-mcp'], x: 'O worker é o CLIENTE MCP do projeto: conecta no nodemcp (nodemcp_host:3003, pela data-network) e faz tools/list para descobrir as Tools.' },</div>
+      <div class="line add">+       { e: ['assistant-bedrock'], x: 'Entrega ao Claude, no AWS Bedrock (internet, HTTPS), a pergunta e a lista de Tools. O Claude decide: responder sozinho ou pedir uma Tool (ex.: ranking_do_chat, listar_usuarios, pesquisar_wikipedia).' },</div>
+      <div class="line add">+       { e: ['assistant-mcp', 'mcp-pg'], x: 'O Claude pediu uma Tool: o worker envia tools/call ao nodemcp, que executa a Tool, consulta o Postgres (postgres_host:5432) e devolve o resultado. O worker repassa ao Claude, que escreve a resposta.' },</div>
+      <div class="line add">+       { e: ['assistant-rabbit', 'ws-rabbit', 'nginx-ws', '8080-nginx-t', 'b-8080-t', 'phone-8080-t', 'peer-8080-t'], x: 'O worker publica a resposta no mesmo exchange notifications, como o usuário bot "🤖 ia". O exchange copia para cada nodewebsocket, que faz io.emit pelo túnel: todos veem a resposta no chat, com as Tools usadas.' }</div>
+      <div class="line ctx">      ]},</div>
+      <div class="line ctx">  ...</div>
+      <div class="line ctx">      nodeworker: ['m-worker-nm'],</div>
+      <div class="line add">+     nodeworkersave: ['m-worker-nm'],</div>
+      <div class="line add">+     nodeassistant: ['m-worker-nm'],</div>
+      <div class="line ctx">      nodecommand: ['m-cmd-nm'],</div>
+    </div>
+
+    <div class="diff">
+      <div class="diff-head">assets/rede-docker.css</div>
+      <div class="line ctx">  .lg-bind{ display: inline-block; width: 22px; height: 12px; border: 1.5px solid var(--node-border); border-radius: 4px; margin-right: 6px; vertical-align: middle; }</div>
+      <div class="line add">+ /* boundary (grupo de containers, ex.: os workers): contorno tracejado por baixo dos containers do grupo */</div>
+      <div class="line add">+ .item.container.boundary{</div>
+      <div class="line add">+   z-index: 3; align-items: flex-start; justify-content: flex-start;</div>
+      <div class="line add">+   background: color-mix(in srgb, var(--node-bg) 28%, transparent); border: 2px dashed var(--node-border);</div>
+      <div class="line add">+   padding: 7px 12px; cursor: pointer;</div>
+      <div class="line add">+ }</div>
+      <div class="line add">+ .item.container.boundary:hover{ transform: none; }</div>
+      <div class="line add">+ .bnd-title{ font-family: var(--font-mono); font-weight: 700; font-size: .62em; letter-spacing: -.02em; color: var(--ink); opacity: .85; text-align: left; }</div>
+      <div class="line add">+ .item.container.boundary .mount-badge{ z-index: 2; }</div>
+      <div class="line ctx">  .container.ephemeral{ border-style: dashed; border-width: 3px; background: transparent; }</div>
+      <div class="line ctx">  ...</div>
+      <div class="line ctx">  .client .addr{ display: block; font-family: var(--font-mono); font-weight: 500; font-size: clamp(.5rem, .8vw, .8rem); color: var(--muted); }</div>
+      <div class="line rem">- .client[data-id="phone"], .client[data-id="peer"]{ border: 2px dashed var(--lan-border); flex-direction: column; }</div>
+      <div class="line add">+ .client[data-id="phone"], .client[data-id="peer"], .client[data-id="bedrock"]{ border: 2px dashed var(--lan-border); flex-direction: column; }</div>
+      <div class="line ctx">  .port{</div>
+      <div class="line ctx">  ...</div>
+      <div class="line ctx">  @media (max-width: 700px){</div>
+      <div class="line rem">-   .stage{ min-width: 0; width: 660px; height: 1610px; aspect-ratio: auto; }</div>
+      <div class="line add">+   .stage{ min-width: 0; width: 660px; height: 1730px; aspect-ratio: auto; }</div>
+      <div class="line ctx">    .stage &gt; *{</div>
+      <div class="line ctx">  ...</div>
+      <div class="line ctx">    .stage &gt; [data-id="nodecommand"]{ --x:24 !important;--y:1260 !important;--w:280 !important;--h:100 !important; }</div>
+      <div class="line rem">-   .stage &gt; [data-id="phone"]{ --x:24 !important;--y:1470 !important;--w:190 !important;--h:72 !important; }</div>
+      <div class="line rem">-   .stage &gt; [data-id="peer"]{ --x:240 !important;--y:1470 !important;--w:230 !important;--h:72 !important; }</div>
+      <div class="line rem">-   .stage &gt; .host-box{ --x:0 !important;--y:0 !important;--w:660 !important;--h:1390 !important; }</div>
+      <div class="line rem">-   .stage &gt; .lan-box{ --x:0 !important;--y:1410 !important;--w:660 !important;--h:190 !important; }</div>
+      <div class="line add">+   .stage &gt; [data-id="phone"]{ --x:24 !important;--y:1590 !important;--w:190 !important;--h:72 !important; }</div>
+      <div class="line add">+   .stage &gt; [data-id="peer"]{ --x:240 !important;--y:1590 !important;--w:230 !important;--h:72 !important; }</div>
+      <div class="line add">+   .stage &gt; [data-id="bedrock"]{ --x:480 !important;--y:1590 !important;--w:160 !important;--h:72 !important; }</div>
+      <div class="line add">+   .stage &gt; [data-id="harness"]{ --x:180 !important;--y:50 !important;--w:166 !important;--h:56 !important; }</div>
+      <div class="line add">+   .stage &gt; [data-id="p3003"]{ --x:516 !important;--y:984 !important;--w:112 !important;--h:32 !important; }</div>
+      <div class="line add">+   .stage &gt; [data-id="nodeassistant"]{ --x:356 !important;--y:705 !important;--w:280 !important;--h:100 !important; }</div>
+      <div class="line add">+   .stage &gt; [data-id="nodeworkersave"]{ --x:24 !important;--y:1390 !important;--w:280 !important;--h:100 !important; }</div>
+      <div class="line add">+   .stage &gt; [data-id="workers"]{ display: none !important; }</div>
+      <div class="line add">+   .stage &gt; [data-id="nodemcp"]{ --x:356 !important;--y:1260 !important;--w:280 !important;--h:100 !important; }</div>
+      <div class="line add">+   .stage &gt; .host-box{ --x:0 !important;--y:0 !important;--w:660 !important;--h:1510 !important; }</div>
+      <div class="line add">+   .stage &gt; .lan-box{ --x:0 !important;--y:1530 !important;--w:660 !important;--h:190 !important; }</div>
+      <div class="line ctx">    .stage &gt; .host-title{ --x:28 !important;--y:14 !important;--w:300 !important;--h:30 !important; }</div>
+    </div>
+
+    <div class="why">
+      <div class="why-card">
+        <h4>Boundary workers</h4>
+        <p>Os workers viraram caixas menores dentro de um contorno tracejado "workers · mesma imagem, uma fila por container": worker default (nodeworker), worker save-message (nodeworkersavemessage, que antes não tinha caixa) e worker assistant (nodeworkerassistant, o do @ia). Mostra que a imagem é uma só e o que muda é a fila (--queue). Os badges ./src e nodemodules-volume ficam no boundary, porque os três compartilham as montagens. Cada um ganhou os seus fios: save-message → RabbitMQ e Postgres; assistant → RabbitMQ, nodemcp e Bedrock.</p>
+      </div>
+      <div class="why-card">
+        <h4>nodemcp</h4>
+        <p>O servidor MCP (nodemcp_host:3003) fica abaixo dos workers, na coluna da direita, só na data-network.</p>
+      </div>
+      <div class="why-card">
+        <h4>A porta 3003</h4>
+        <p>O chip 3003 → 3003 fica na borda da data-network, embaixo do nodemcp, e o harness (Claude Code, no seu PC) aponta para ele. Sem nginx no caminho: o desenho mostra que o MCP é uma porta direta, só do seu PC.</p>
+      </div>
+      <div class="why-card">
+        <h4>Quem fala com quem</h4>
+        <p>worker → nodemcp (tools/call), worker → RabbitMQ (consumer persistente da fila assistant, e publica a resposta), worker → Bedrock (internet) e nodemcp → Postgres. O fio worker → Bedrock sai pela direita, atravessa a borda do host e chega na faixa de baixo. A convenção é seta de quem usa para o que é usado; por isso a ENTREGA do job tem uma seta própria, só nos cenários: RabbitMQ → worker ("job da fila assistant"). Não existe ligação direta do websocket ao worker: quem liga os dois é a fila.</p>
+      </div>
+      <div class="why-card">
+        <h4>Faixa de baixo</h4>
+        <p>A faixa "rede local" virou "fora do seu PC: rede local e internet": o AWS Bedrock mora ali, ao lado do celular e do PC de colega (borda tracejada).</p>
+      </div>
+      <div class="why-card">
+        <h4>Dois cenários</h4>
+        <p>"Servidor MCP · harness local" (harness → 3003 → nodemcp → Postgres) e "@ia no chat" em 7 passos: túnel → Event e fila assistant → worker consome → tools/list → Claude no Bedrock → tools/call → resposta publicada no exchange e entregue no chat.</p>
+      </div>
+      <div class="why-card">
+        <h4>Fora do desenho</h4>
+        <p>Os badges e os fios dos volumes (./src e node_modules) dos dois containers novos não foram desenhados; estão só no texto do painel.</p>
+      </div>
+      <div class="why-card">
+        <h4>Celular</h4>
+        <p>Até 700px os novos itens ganharam posições próprias no CSS, e os fios longos (harness, Bedrock) têm pontos próprios no JS.</p>
+      </div>
+    </div>
+
+    <div class="ok">
+      <strong><i class="fa-solid fa-circle-check"></i> Conferido:</strong>
+      <p><code class="inline">node --check</code> no JS e renderização conferida em capturas do Chrome (desktop, com e sem o cenário @ia, e celular). Os passos animados não foram clicados um a um; os fios do celular ficam sobrepostos à direita.</p>
+    </div>
+  </div>
+
+  <!-- ETAPA 16 -->
+  <div class="entry" id="etapa-16">
+    <div class="entry-dot">16</div>
+    <div class="entry-date">Etapa 16 · Timeline</div>
     <h2>Os botões da Aula 12 na timeline</h2>
     <p class="sub">A linha da Aula 12 ganha slides, slide pdf, briefing, raio-x e o botão do TF (README em aulas/12, prazo 07/dez). A Aula 13 (Arquitetura Cloud) entra em 07/dez e a prova vai para 14/dez, com SUB e Exame em 21/dez.</p>
 
