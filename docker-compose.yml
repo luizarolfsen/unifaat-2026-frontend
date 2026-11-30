@@ -268,6 +268,24 @@ services:
         aliases:
           - redis_host
 
+  #NGINX PROMETHEUS EXPORTER: lê o stub_status do nginx (edge-network) e expõe /metrics para o Prometheus (data-network)
+  # Precisa das DUAS redes: edge-network para alcançar o nginx pelo alias nginx_host,
+  # e data-network para ser alcançado pelo Prometheus. Sem "ports": nenhuma porta publicada no host.
+  nginx-exporter-container:
+    image: nginx/nginx-prometheus-exporter:1.4
+    command:
+      - --nginx.scrape-uri=http://nginx_host:8081/stub_status
+    depends_on:
+      - nginx-container
+    restart: unless-stopped
+    networks:
+      edge-network:
+        aliases:
+          - nginx_exporter_host
+      data-network:
+        aliases:
+          - nginx_exporter_host
+
   #PROMETHEUS (coleta e guarda as métricas): busca o /metrics do nodeweb a cada 5 s (pull) pela data-network
   prometheus-container:
     image: prom/prometheus:v3.5.0
