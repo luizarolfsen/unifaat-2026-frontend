@@ -126,6 +126,31 @@ services:
         aliases:
           - nodeworkersavemessage_host
 
+  #NODE WORKER (fila assistant): mesma imagem, outra fila; responde o @ia do chat (Claude no Bedrock + Tools do MCP)
+  nodeworkerassistant-container:
+    build:
+      context: .
+      dockerfile: docker/node-worker/Dockerfile
+    command: ["--queue", "assistant"]
+    env_file:
+      - .env
+      - .env.docker
+    volumes:
+      - ./src:/app
+      - nodemodules-volume:/app/node_modules
+    depends_on:
+      - rabbitmq-container
+      - nodemcp-container
+    environment:
+      RABBITMQ_HOST: rabbitmq_host
+      RABBITMQ_PORT: 5672
+      MCP_URL: http://nodemcp_host:3003/mcp   # este worker é o cliente MCP do @ia
+    restart: unless-stopped
+    networks:
+      data-network:
+        aliases:
+          - nodeworkerassistant_host
+
   #NODE WEBSOCKET
   nodewebsocket-container:
     build:

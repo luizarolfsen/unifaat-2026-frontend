@@ -5,15 +5,15 @@
 Este arquivo é a descrição do TF. Link deste TF (por extenso):
 https://github.com/luan-tavares/unifaat-2026-frontend/tree/main/aulas/12
 
-**Prazo de entrega: a definir.**
+**Prazo de entrega: 07/12/2026** (até a próxima aula).
 
 ---
 
 ## Objetivo
 
 Na aula o projeto ganhou um **servidor MCP** (`_mcp.js`, container `nodemcp`,
-porta 3003) com três **Tools** (`ranking_do_chat`, `ultimas_mensagens` e
-`listar_tarefas`). A Tool é a nova unidade de execução, ao lado de Controller,
+porta 3003) com cinco **Tools** (`ranking_do_chat`, `ultimas_mensagens`,
+`listar_tarefas`, `listar_usuarios` e `pesquisar_wikipedia`). A Tool é a nova unidade de execução, ao lado de Controller,
 Event, Job e Command, e a `description` dela é o **prompt da Tool**.
 
 No TF você faz três coisas em cima desse mesmo servidor:
@@ -37,7 +37,7 @@ docker compose up -d --build
 ```
 
 - o container `nodemcp` está de pé (`docker compose ps`)
-- `POST http://localhost:3003/mcp` responde ao `tools/list` com as 3 Tools
+- `POST http://localhost:3003/mcp` responde ao `tools/list` com as 5 Tools
   (o comando `curl` está no `briefing.md`, seção 9.6)
 
 Se algum desses não funciona, resolva antes de começar. Releia o `briefing.md`
@@ -90,7 +90,7 @@ versão e se acertou.
 Conecte o `nodemcp` ao seu harness (Claude Code, Cursor, Kiro, o que você
 usar), com o comando do `briefing.md` (seção 9.6).
 
-- ✅ Print do harness listando as **4 Tools** (as 3 da aula mais a sua)
+- ✅ Print do harness listando as **6 Tools** (as 5 da aula mais a sua)
 - ✅ Print de uma pergunta sua sendo respondida com a `buscar_mensagens`, com a
   chamada da Tool visível
 - ✅ Os prints ficam dentro do diretório do TF (ver "Como entregar")
@@ -198,7 +198,7 @@ termina no Pull Request: **não há formulário**.
 - A branch no GitHub se chama `RA-tf-12` (com o **seu** RA) e existe o
   diretório de mesmo nome com o `tf.md` e os prints
 - `docker compose up -d --build` sobe tudo, sem container em *restarting*
-- O `tools/list` (curl da seção 9.6) devolve **4 Tools**, uma delas
+- O `tools/list` (curl da seção 9.6) devolve **6 Tools**, uma delas
   `buscar_mensagens`, com a `description` completa
 - `buscar_mensagens` com `termo` em maiúsculas e em minúsculas devolve o mesmo
   resultado; um termo que não existe devolve lista vazia

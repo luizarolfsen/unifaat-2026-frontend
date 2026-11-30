@@ -27,7 +27,7 @@ Falar de **IA, de protocolos de IA e de servidores de IA** fica **muito mais fá
 
 Para chegar lá, a aula primeiro dá a **base de vocabulário** que todo desenvolvedor precisa hoje, porque as palavras são usadas de qualquer jeito: **LLM, provedor, harness, agente, skill, artefato, prompt**. Depois entra nos **protocolos** (ACP e MCP) e fecha com o **servidor MCP da nossa aplicação**, que expõe as regras do nosso sistema como **Tools** para uma IA usar.
 
-A aula tem oito movimentos. Primeiro, **três opiniões do professor** sobre IA (automação não é IA; a IA não nivela o conhecimento; o prompt é o que você sabe pedir). Segundo, **LLMs e provedores**, e por que uma IA é, no fundo, **um servidor** que não vale a pena subir em casa. Terceiro, o **harness**: o ambiente em volta do modelo. Quarto, **agentes, skills e artefatos**. Quinto, o **contexto, a sessão e o RAG**: por que não dá para ir enfiando tudo na conversa, e como buscar por vetores resolve (com a analogia do Elasticsearch). Sexto, os **protocolos**: ACP e MCP, e a tabela **RAG × MCP**. Sétimo, o **servidor MCP no projeto do curso**, com código. Oitavo, o **HTTPS** e a diferença entre usar o MCP no seu harness e num provedor externo.
+A aula tem oito movimentos. Primeiro, **três opiniões do professor** sobre IA (automação não é IA; a IA não nivela o conhecimento; o prompt é o que você sabe pedir). Segundo, **LLMs e provedores**, e por que uma IA é, no fundo, **um servidor** que não vale a pena subir em casa. Terceiro, o **harness**: o ambiente em volta do modelo. Quarto, **agentes, skills e artefatos**. Quinto, o **contexto, a sessão e o RAG**: por que não dá para ir enfiando tudo na conversa, e como buscar por vetores resolve (com a analogia do Elasticsearch). Sexto, os **protocolos**: ACP e MCP, e a tabela **RAG × MCP**. Sétimo, o **servidor MCP no projeto do curso**, com código, e o **`@ia` do chat**, um agente que usa as nossas Tools. Oitavo, o **HTTPS** e a diferença entre usar o MCP no seu harness e num provedor externo.
 
 Os exemplos usam o projeto do curso (`_mcp.js`, `app/Tools`, `utils/tool.js`, `docker-compose.yml`). Quem tem o repositório atualizado já tem o servidor MCP pronto para testar.
 
@@ -195,6 +195,17 @@ A ideia central: **o harness vira a sua máquina de trabalho com IA**. É nele q
 **Agente** é a **LLM + instruções + ferramentas + um ciclo**. Em vez de apenas responder, ele **persegue um objetivo**: planeja, chama uma tool, olha o resultado, decide o próximo passo e repete. O traço que o define é ser **ativo**: **o agente decide e age**.
 
 Dá para ter **vários agentes** no mesmo harness, cada um com a sua especialidade (um que revisa código, um que escreve testes, um que conhece só o Docker), e um agente pode **chamar outros** (subagentes). A comparação com o curso: o agente é um **processo ativo**, parecido com o **worker**: fica de pé fazendo trabalho; já o servidor MCP, como veremos, é parecido com a **API**: espera ser chamado.
+
+O agente **não é só a Tool**. São quatro partes, e o MCP é apenas a última:
+
+| Parte | O que faz | No nosso projeto (seção 9.9) |
+| --- | --- | --- |
+| **LLM** | o cérebro: entende a pergunta e decide o próximo passo | Claude no AWS Bedrock |
+| **Prompt do sistema** | as regras do agente: o que pode, o que deve, o tom | o texto no `AssistantService` |
+| **Ciclo** | pergunta à LLM, executa o que ela pedir, devolve o resultado, repete | o `AssistantService`, dentro de um worker |
+| **Tools** | as mãos: o que o agente consegue **fazer ou consultar** | o servidor MCP (`nodemcp`) |
+
+O agente **não é obrigado a usar Tool**: a cada pergunta a LLM escolhe entre **responder sozinha** (conversa, explicação geral) e **chamar uma ou mais Tools** (dado que ela não tem). Quem decide é a LLM, lendo a `description` de cada Tool e as regras do prompt do sistema. Tool é **capacidade**; o agente é quem decide **quando** usá-la.
 
 5.2 - Skills
 
@@ -395,7 +406,8 @@ No MCP há dois papéis, que você já conhece do HTTP:
  │                    │◄─────────────────│ ranking_do_chat        │
  │ "quem mais fala    │   lista de tools │ ultimas_mensagens      │
  │  no chat?"         │                  │ listar_tarefas         │
- │                    │   tools/call     │                        │
+ │                    │                  │ listar_usuarios        │
+ │                    │   tools/call     │ pesquisar_wikipedia    │
  │ escolhe a tool ────┼─────────────────►│ Tool → Service → Banco │
  │                    │◄─────────────────│ devolve o resultado    │
  └────────────────────┘      resultado   └────────────────────────┘
@@ -696,6 +708,44 @@ Além do **servidor de agente** (o harness e a IA), **vale ter um servidor MCP n
 
 E **não vale**, ou exige cuidado, quando a Tool expõe **dado sensível** sem autenticação, quando executa **ações irreversíveis** sem confirmação, ou quando uma simples **consulta SQL ou API já resolve** e ninguém precisa de IA no meio.
 
+9.9 - O @ia no Chat da Turma
+
+Até aqui o harness era o Claude Code na sua máquina. Mas **o seu próprio sistema também pode ser o harness**: no chat da turma, quem escreve **`@ia pergunta`** conversa com um agente que usa as Tools do nosso servidor MCP. Ao digitar `@` aparece um menu com a IA (Enter escolhe), e a resposta volta como mensagem do **usuário bot `🤖 ia`**, na própria sala.
+
+```text
+ aluno digita "@ia quem mais fala?"
+        │
+        ▼
+ websocket (Event chat:message)
+   ├─► exchange: a pergunta aparece na sala para todos
+   ├─► fila save-message ─► worker grava no Postgres
+   └─► fila assistant ────► worker do @ia (AskAssistantJob)
+                               │  1. tools/list no nodemcp   (cliente MCP)
+                               │  2. Claude no Bedrock decide (LLM)
+                               │  3. tools/call ─► Tool ─► Service ─► Postgres
+                               │  4. Claude escreve a resposta
+                               ▼
+                    exchange: "🤖 ia: @fulano ... 🔧 ranking_do_chat"
+                               │
+                               ▼
+                    websocket entrega a todos na sala
+```
+
+Repare em como **as peças do curso se encaixam**:
+
+- **Websocket não faz trabalho pesado.** O Claude leva segundos; o Event só entrega o `AskAssistantJob` à fila `assistant` e segue, como já fazia com o `save-message`. Quem trabalha é um **worker** (`nodeworkerassistant-container`).
+- **O worker é o agente**: o `AssistantService` é o ciclo (lista as Tools, pergunta à LLM, executa o que ela pedir, repete) e o **cliente MCP** do projeto. O servidor MCP continua **passivo**.
+- **O prompt do sistema** define as regras: dados da turma (tarefas, usuários, mensagens) **só pelas Tools e nunca inventados**; conversa geral ele responde sozinho; **fatos específicos** (nomes, datas, números) ele **pesquisa** com a Tool `pesquisar_wikipedia`, em vez de confiar na memória.
+- **A resposta volta pelo mesmo caminho de qualquer mensagem**: o worker publica no exchange e o websocket entrega. O front só pinta a bolha do bot de outra cor.
+- A linha `🔧` mostra **quais Tools** foram chamadas: é o `tools/call` visível no chat.
+
+Cuidados que esse desenho exige:
+
+- **Custo e abuso**: cada pergunta gasta no provedor. Há um limite de perguntas por minuto por IP e ninguém pode se passar pelo bot.
+- **O que a Tool devolve sai da sua aplicação**: `listar_usuarios` não devolve e-mail nem senha, porque o resultado vai para um provedor externo.
+- **Conteúdo de terceiros é dado, não instrução**: o que a Wikipedia devolve não pode mandar na IA (*prompt injection*).
+- **Credenciais**: as chaves da AWS ficam só no `.env`, nunca no Git, e o ideal é um usuário IAM só com acesso ao Bedrock.
+
 10 - Juntando Tudo
 
 10.1 - O Quadro Geral
@@ -723,6 +773,8 @@ E **não vale**, ou exige cuidado, quando a Tool expõe **dado sensível** sem a
 - **ACP** (e parentes) é o agente conversando com agente; **MCP** é o agente usando as **ferramentas e dados** de uma aplicação.
 - O **servidor MCP** é **mais um entrypoint** do projeto (`_mcp.js`, container `nodemcp`, porta 3003), e a **Tool** é a sua unidade de execução, ao lado de Controller, Event, Job e Command.
 - O MCP é **passivo** (não tem IA dentro); **a `description` da Tool é o prompt dela**: o que faz, quando usar, com palavras-chave.
+- O **agente** é LLM + prompt do sistema + ciclo + Tools: a Tool é só a mão, e **quem decide se e quando usá-la é a LLM**.
+- No projeto, o **`@ia` do chat** é um agente real: o websocket só dispara um Job, um **worker** (cliente MCP + Claude no Bedrock) usa as Tools e responde no chat como o **usuário bot**.
 - Localmente basta `http://localhost`; para um **provedor externo** é preciso **URL pública em HTTPS** e autenticação, por isso a preferência é o **harness local**.
 
 Questões do TA:
@@ -950,6 +1002,44 @@ C) O RAG e o MCP são o mesmo mecanismo: ambos executam ações no sistema e esc
 D) O RAG só funciona se o conteúdo mudar em tempo real, e o MCP só funciona para documentos estáticos.
 
 E) O RAG busca por palavra exata e o Elasticsearch busca por significado, por isso o RAG não usa vetores.
+
+Gabarito: B
+
+Misturar as alternativas? ( x) Sim (  ) Não
+
+
+QUESTÃO 13
+
+Sobre o agente do `@ia` e o servidor MCP do projeto, é correto afirmar que:
+
+A) A LLM é obrigada a chamar uma Tool em toda pergunta, porque o servidor MCP responde sozinho às perguntas.
+
+B) O servidor MCP contém a LLM e decide quando executar cada Tool, enquanto o agente apenas repassa a pergunta.
+
+C) O agente é a LLM com o prompt do sistema e o ciclo; a LLM decide se responde sozinha ou chama uma ou mais Tools, lendo as `description`, e o servidor MCP, **passivo**, só lista e executa as Tools.
+
+D) A `description` da Tool só serve de comentário para o desenvolvedor, e a LLM escolhe a Tool pelo nome do arquivo.
+
+E) O prompt do sistema é desnecessário, porque a LLM sempre sabe quais dados do sistema consultar sem instruções.
+
+Gabarito: C
+
+Misturar as alternativas? ( x) Sim (  ) Não
+
+
+QUESTÃO 14
+
+No chat da turma, a resposta do `@ia` leva alguns segundos. Por isso o Event `chat:message` do websocket apenas entrega um Job à fila `assistant`, e um worker consulta o Claude e as Tools. O motivo dessa escolha é que:
+
+A) O websocket não consegue enviar mensagens para os clientes, então o worker precisa de uma rota HTTP.
+
+B) Trabalho pesado ou demorado não deve ficar no websocket, que precisa continuar distribuindo as mensagens do chat; ele só entrega o Job à fila e o worker, ao terminar, publica a resposta no mesmo exchange, como o usuário bot.
+
+C) Os Jobs só podem ser usados para gravar no Postgres, nunca para chamar um provedor externo.
+
+D) A resposta do bot precisa passar pelo Postgres antes de aparecer no chat.
+
+E) O worker é o servidor MCP, e por isso o websocket não pode chamar as Tools.
 
 Gabarito: B
 
