@@ -153,6 +153,32 @@ services:
         aliases:
           - nodewebsocket_host
 
+  #NODE MCP
+  nodemcp-container:
+    build:
+      context: .
+      dockerfile: docker/node-mcp/Dockerfile
+    # Argumentos do entrypoint: como a IA conecta (http) e a porta dentro do container
+    command: ["--transport", "http", "--port", "3003"]
+    env_file:
+      - .env
+      - .env.docker
+    volumes:
+      - ./src:/app
+      - nodemodules-volume:/app/node_modules
+    depends_on:
+      - postgres-container
+    environment:
+      POSTGRES_HOST: postgres_host
+      POSTGRES_PORT: 5432
+    ports:
+      - "${MCP_PORT:-3003}:3003"   # o harness (Claude, Cursor...) conecta em http://localhost:3003/mcp
+    restart: unless-stopped
+    networks:
+      data-network:   # só precisa do banco; a porta publicada é o que a IA enxerga
+        aliases:
+          - nodemcp_host
+
   #NODE VITE HMR
   nodevitehmr-container:
     build:

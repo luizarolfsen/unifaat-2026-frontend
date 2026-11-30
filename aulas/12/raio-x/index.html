@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Raio-X do Código — Aula 12</title>
+<link rel="stylesheet" href="../../../assets/raio-x.css">
+<script src="../../../assets/tema.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+<style>
+  .toc{ background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 18px 22px; margin: 0 0 40px; }
+  .toc h2{ margin: 0 0 12px; font-size: 1.15rem; }
+  .toc-grid{ display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px 28px; }
+  .toc-group h3{ margin: 0 0 6px; font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); font-family: var(--font-mono); }
+  .toc-group ol{ margin: 0; padding-left: 28px; }
+  .toc-group li{ margin: 3px 0; line-height: 1.3; }
+  .toc-group a{ color: var(--ink); text-decoration: none; }
+  .toc-group a:hover{ text-decoration: underline; }
+  .entry.destaque{ background: var(--bg-raised); border: 3px solid var(--accent); border-radius: 12px; padding: 18px 22px 22px 22px; }
+  .entry.destaque h2::before{ content: "★ "; color: var(--accent); }
+</style>
+</head>
+<body>
+
+<nav class="topbar"><a class="back" href="../../../index.html">← Voltar</a></nav>
+
+<header>
+  <span class="kicker">Raio-X do Código · Aula 12 · Timeline</span>
+  <h1>IA e Servidor MCP</h1>
+  <p class="meta">
+    <span><i class="fa-solid fa-folder"></i> src/ · docker/</span>
+    <span><i class="fa-solid fa-calendar-days"></i> 30/11/2026</span>
+    <span><i class="fa-solid fa-wrench"></i> 7 etapas</span>
+  </p>
+</header>
+
+<main>
+    <div class="callout">
+      <span class="icon"><i class="fa-solid fa-circle-info"></i></span>
+      <div>
+        <strong>O que está aplicado e o que não foi testado</strong>
+        <p>As etapas 1 a 7 estão <strong>aplicadas em src/ e docker/</strong>, conferidas apenas com <code class="inline">node --check</code>. <strong>O Docker não foi subido e nenhum client chamou o MCP</strong>: faltam recriar o <code class="inline">nodemodules-volume</code> (dependências <code class="inline">@modelcontextprotocol/sdk</code> e <code class="inline">zod</code>), subir com <code class="inline">--build</code> e conectar um harness em <code class="inline">http://localhost:3003/mcp</code>.</p>
+      </div>
+    </div>
+<section class="toc">
+  <h2>Índice</h2>
+  <div class="toc-grid">
+    <div class="toc-group"><h3>Pacote</h3><ol>
+      <li value="1"><a href="#etapa-1">O pacote novo do Node para fazer servidor MCP: @modelcontextprotocol/sdk e zod</a></li>
+    </ol></div>
+    <div class="toc-group"><h3>Tool</h3><ol>
+      <li value="2"><a href="#etapa-2">A Tool: a nova unidade de execução (createTool e loadTools)</a></li>
+      <li value="3"><a href="#etapa-3">As três Tools: ranking_do_chat, ultimas_mensagens e listar_tarefas</a></li>
+    </ol></div>
+    <div class="toc-group"><h3>Entrypoint</h3><ol>
+      <li value="4"><a href="#etapa-4">_mcp.js: o servidor MCP, mais um entrypoint do projeto</a></li>
+    </ol></div>
+    <div class="toc-group"><h3>Docker</h3><ol>
+      <li value="5"><a href="#etapa-5">O container nodemcp: Dockerfile e docker-compose</a></li>
+      <li value="6"><a href="#etapa-6">A porta 3003 e a variável MCP_PORT</a></li>
+    </ol></div>
+    <div class="toc-group"><h3>Timeline</h3><ol>
+      <li value="7"><a href="#etapa-7">Os botões da Aula 12 na timeline</a></li>
+    </ol></div>
+  </div>
+</section>
+
+<div class="timeline">
+
+  <!-- ETAPA 1 -->
+  <div class="entry" id="etapa-1">
+    <div class="entry-dot">1</div>
+    <div class="entry-date">Etapa 1 · Pacote</div>
+    <h2>O pacote novo do Node para fazer servidor MCP: @modelcontextprotocol/sdk e zod</h2>
+    <p class="sub">Duas dependências entram no package.json: o SDK oficial do MCP (o servidor e os transportes) e o zod (o schema do que a IA pode enviar a cada Tool).</p>
+
+    <div class="diff">
+      <div class="diff-head">src/package.json</div>
+      <div class="line ctx">      "@fortawesome/fontawesome-free": "^7.3.1",</div>
+      <div class="line add">+     "@modelcontextprotocol/sdk": "^1.32.2",</div>
+      <div class="line ctx">      "amqplib": "^2.2.0",</div>
+      <div class="line ctx">  ...</div>
+      <div class="line ctx">      "socket.io-client": "^4.8.4",</div>
+      <div class="line rem">-     "swagger-ui-express": "^5.0.1"</div>
+      <div class="line add">+     "swagger-ui-express": "^5.0.1",</div>
+      <div class="line add">+     "zod": "^4.6.7"</div>
+      <div class="line ctx">    },</div>
+    </div>
+
+    <div class="diff">
+      <div class="diff-head">src/package-lock.json</div>
+      <div class="line add">+         "@modelcontextprotocol/sdk": "^1.32.2",</div>
+      <div class="line ctx">  ...</div>
+      <div class="line rem">-         "swagger-ui-express": "^5.0.1"</div>
+      <div class="line add">+         "swagger-ui-express": "^5.0.1",</div>
+      <div class="line add">+         "zod": "^4.6.7"</div>
+      <div class="line ctx">  ...</div>
+      <div class="line add">+       }</div>
+      <div class="line add">+     },</div>
+      <div class="line add">+     "node_modules/@hono/node-server": {</div>
+      <div class="line add">+       "version": "2.1.11",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/@hono/node-server/-/node-server-2.1.11.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==",</div>
+      <div class="line add">+       "license": "MIT",</div>
+      <div class="line add">+       "engines": {</div>
+      <div class="line add">+         "node": "&gt;=20"</div>
+      <div class="line add">+       },</div>
+      <div class="line add">+       "peerDependencies": {</div>
+      <div class="line add">+         "hono": "^4 || ^5.0.0-0"</div>
+      <div class="line add">+       }</div>
+      <div class="line add">+     },</div>
+      <div class="line add">+     "node_modules/@modelcontextprotocol/sdk": {</div>
+      <div class="line add">+       "version": "1.32.2",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/@modelcontextprotocol/sdk/-/sdk-1.32.2.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-SWsVtH/0vULSQStoZ6xxH2K09Li8fXYTMC64ZeogCdpZ3XSi1eCPOByV1OpuJxuI3OcmHhosDWYyii07tpPsLw==",</div>
+      <div class="line add">+       "license": "MIT",</div>
+      <div class="line add">+       "dependencies": {</div>
+      <div class="line add">+         "@hono/node-server": "^1.19.9 || ^2.0.5",</div>
+      <div class="line add">+         "ajv": "^8.17.1",</div>
+      <div class="line add">+         "ajv-formats": "^3.0.1",</div>
+      <div class="line add">+         "content-type": "^1.0.5",</div>
+      <div class="line add">+         "cors": "^2.8.5",</div>
+      <div class="line add">+         "cross-spawn": "^7.0.5",</div>
+      <div class="line add">+         "eventsource": "^3.0.2",</div>
+      <div class="line add">+         "eventsource-parser": "^3.0.0",</div>
+      <div class="line add">+         "express": "^5.2.1",</div>
+      <div class="line add">+         "express-rate-limit": "^8.2.1",</div>
+      <div class="line add">+         "hono": "^4.11.4",</div>
+      <div class="line add">+         "jose": "^6.1.3",</div>
+      <div class="line add">+         "json-schema-typed": "^8.0.2",</div>
+      <div class="line add">+         "pkce-challenge": "^5.0.0",</div>
+      <div class="line add">+         "raw-body": "^3.0.0",</div>
+      <div class="line add">+         "zod": "^3.25 || ^4.0",</div>
+      <div class="line add">+         "zod-to-json-schema": "^3.25.1"</div>
+      <div class="line add">+       },</div>
+      <div class="line add">+       "engines": {</div>
+      <div class="line add">+         "node": "&gt;=18"</div>
+      <div class="line add">+       },</div>
+      <div class="line add">+       "peerDependencies": {</div>
+      <div class="line add">+         "@cfworker/json-schema": "^4.1.1",</div>
+      <div class="line add">+         "zod": "^3.25 || ^4.0"</div>
+      <div class="line add">+       },</div>
+      <div class="line add">+       "peerDependenciesMeta": {</div>
+      <div class="line add">+         "@cfworker/json-schema": {</div>
+      <div class="line add">+           "optional": true</div>
+      <div class="line add">+         },</div>
+      <div class="line add">+         "zod": {</div>
+      <div class="line add">+           "optional": false</div>
+      <div class="line add">+         }</div>
+      <div class="line ctx">  ...</div>
+      <div class="line add">+       }</div>
+      <div class="line add">+     },</div>
+      <div class="line add">+     "node_modules/ajv": {</div>
+      <div class="line add">+       "version": "8.20.0",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/ajv/-/ajv-8.20.0.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA==",</div>
+      <div class="line add">+       "license": "MIT",</div>
+      <div class="line add">+       "dependencies": {</div>
+      <div class="line add">+         "fast-deep-equal": "^3.1.3",</div>
+      <div class="line add">+         "fast-uri": "^3.0.1",</div>
+      <div class="line add">+         "json-schema-traverse": "^1.0.0",</div>
+      <div class="line add">+         "require-from-string": "^2.0.2"</div>
+      <div class="line add">+       },</div>
+      <div class="line add">+       "funding": {</div>
+      <div class="line add">+         "type": "github",</div>
+      <div class="line add">+         "url": "https://github.com/sponsors/epoberezkin"</div>
+      <div class="line add">+       }</div>
+      <div class="line add">+     },</div>
+      <div class="line add">+     "node_modules/ajv-formats": {</div>
+      <div class="line add">+       "version": "3.0.1",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/ajv-formats/-/ajv-formats-3.0.1.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-8iUql50EUR+uUcdRQ3HDqa6EVyo3docL8g5WJ3FNcWmu62IbkGUue/pEyLBW8VGKKucTPgqeks4fIU1DA4yowQ==",</div>
+      <div class="line add">+       "license": "MIT",</div>
+      <div class="line add">+       "dependencies": {</div>
+      <div class="line add">+         "ajv": "^8.0.0"</div>
+      <div class="line add">+       },</div>
+      <div class="line add">+       "peerDependencies": {</div>
+      <div class="line add">+         "ajv": "^8.0.0"</div>
+      <div class="line add">+       },</div>
+      <div class="line add">+       "peerDependenciesMeta": {</div>
+      <div class="line add">+         "ajv": {</div>
+      <div class="line add">+           "optional": true</div>
+      <div class="line add">+         }</div>
+      <div class="line ctx">  ...</div>
+      <div class="line add">+     "node_modules/cross-spawn": {</div>
+      <div class="line add">+       "version": "7.1.2",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.2.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==",</div>
+      <div class="line add">+       "license": "MIT",</div>
+      <div class="line add">+       "dependencies": {</div>
+      <div class="line add">+         "path-key": "^3.1.0",</div>
+      <div class="line add">+         "shebang-command": "^2.0.0",</div>
+      <div class="line add">+         "which": "^2.0.1"</div>
+      <div class="line add">+       },</div>
+      <div class="line add">+       "engines": {</div>
+      <div class="line add">+         "node": "&gt;= 8"</div>
+      <div class="line add">+       }</div>
+      <div class="line add">+     },</div>
+      <div class="line ctx">  ...</div>
+      <div class="line add">+       }</div>
+      <div class="line add">+     },</div>
+      <div class="line add">+     "node_modules/eventsource": {</div>
+      <div class="line add">+       "version": "3.0.7",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/eventsource/-/eventsource-3.0.7.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-CRT1WTyuQoD771GW56XEZFQ/ZoSfWid1alKGDYMmkt2yl8UXrVR4pspqWNEcqKvVIzg6PAltWjxcSSPrboA4iA==",</div>
+      <div class="line add">+       "license": "MIT",</div>
+      <div class="line add">+       "dependencies": {</div>
+      <div class="line add">+         "eventsource-parser": "^3.0.1"</div>
+      <div class="line add">+       },</div>
+      <div class="line add">+       "engines": {</div>
+      <div class="line add">+         "node": "&gt;=18.0.0"</div>
+      <div class="line add">+       }</div>
+      <div class="line add">+     },</div>
+      <div class="line add">+     "node_modules/eventsource-parser": {</div>
+      <div class="line add">+       "version": "3.1.1",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/eventsource-parser/-/eventsource-parser-3.1.1.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-EKN1vKAMcZ8MlYMpaNuxN6R9yakzH6uajHcHVTqWJzvu5pWw9DyhbP35HH8MVBQ+dZjAfDxk+A8NiR9KWaXiyQ==",</div>
+      <div class="line add">+       "license": "MIT",</div>
+      <div class="line add">+       "engines": {</div>
+      <div class="line add">+         "node": "&gt;=18.0.0"</div>
+      <div class="line ctx">  ...</div>
+      <div class="line add">+     "node_modules/express-rate-limit": {</div>
+      <div class="line add">+       "version": "8.7.5",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/express-rate-limit/-/express-rate-limit-8.7.5.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-wi+v38cx2EqD0JnhE/e74o5tFqKWUOAPFJIgyEiqJ8v2MNpoOAA3kI2hXYOI+YM+HE5yqbdAlVxm2GqOIeYOgA==",</div>
+      <div class="line add">+       "license": "MIT",</div>
+      <div class="line add">+       "dependencies": {</div>
+      <div class="line add">+         "debug": "^4.4.3",</div>
+      <div class="line add">+         "ip-address": "^10.2.0"</div>
+      <div class="line add">+       },</div>
+      <div class="line add">+       "engines": {</div>
+      <div class="line add">+         "node": "&gt;= 16"</div>
+      <div class="line add">+       },</div>
+      <div class="line add">+       "funding": {</div>
+      <div class="line add">+         "url": "https://github.com/sponsors/express-rate-limit"</div>
+      <div class="line add">+       },</div>
+      <div class="line add">+       "peerDependencies": {</div>
+      <div class="line add">+         "express": "&gt;= 4.11"</div>
+      <div class="line add">+       }</div>
+      <div class="line add">+     },</div>
+      <div class="line ctx">  ...</div>
+      <div class="line add">+     },</div>
+      <div class="line add">+     "node_modules/fast-deep-equal": {</div>
+      <div class="line add">+       "version": "3.1.3",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/fast-deep-equal/-/fast-deep-equal-3.1.3.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==",</div>
+      <div class="line add">+       "license": "MIT"</div>
+      <div class="line add">+     },</div>
+      <div class="line add">+     "node_modules/fast-uri": {</div>
+      <div class="line add">+       "version": "3.1.9",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/fast-uri/-/fast-uri-3.1.9.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-hS/0Wt3Ya043oKXs0sIxrMpKQITXhMLIrVAKKXi4gozGC9v7YRWVnXIZzjNPTO02M9BdxLCWqK1yRXgNziVyJQ==",</div>
+      <div class="line add">+       "funding": [</div>
+      <div class="line add">+         {</div>
+      <div class="line add">+           "type": "github",</div>
+      <div class="line add">+           "url": "https://github.com/sponsors/fastify"</div>
+      <div class="line add">+         },</div>
+      <div class="line add">+         {</div>
+      <div class="line add">+           "type": "opencollective",</div>
+      <div class="line add">+           "url": "https://opencollective.com/fastify"</div>
+      <div class="line add">+         }</div>
+      <div class="line add">+       ],</div>
+      <div class="line add">+       "license": "BSD-3-Clause"</div>
+      <div class="line ctx">  ...</div>
+      <div class="line add">+     "node_modules/hono": {</div>
+      <div class="line add">+       "version": "4.13.23",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/hono/-/hono-4.13.23.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==",</div>
+      <div class="line add">+       "license": "MIT",</div>
+      <div class="line add">+       "engines": {</div>
+      <div class="line add">+         "node": "&gt;=16.9.0"</div>
+      <div class="line add">+       }</div>
+      <div class="line add">+     },</div>
+      <div class="line ctx">  ...</div>
+      <div class="line add">+     "node_modules/ip-address": {</div>
+      <div class="line add">+       "version": "10.7.7",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/ip-address/-/ip-address-10.7.7.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-He15rAs4jip5AEAz7XM9L+S6Y8LBMIDj6YewbYuJfmDnOCKWb+3TLOGnHFBTAIW7wpm5ohtZ+Xyo5PEaG+O2vQ==",</div>
+      <div class="line add">+       "license": "MIT",</div>
+      <div class="line add">+       "engines": {</div>
+      <div class="line add">+         "node": "&gt;= 12"</div>
+      <div class="line add">+       }</div>
+      <div class="line add">+     },</div>
+      <div class="line ctx">  ...</div>
+      <div class="line add">+     },</div>
+      <div class="line add">+     "node_modules/isexe": {</div>
+      <div class="line add">+       "version": "2.0.0",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/isexe/-/isexe-2.0.0.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==",</div>
+      <div class="line add">+       "license": "ISC"</div>
+      <div class="line add">+     },</div>
+      <div class="line add">+     "node_modules/jose": {</div>
+      <div class="line add">+       "version": "6.2.18",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/jose/-/jose-6.2.18.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-doV4thUwgkrycJH4yLeqwTGIIZphHl+pk7CPReuMIhYhncmgzdko85MaCG4YQFTxqMFr1/oEH32tZuKKovcDEg==",</div>
+      <div class="line add">+       "license": "MIT",</div>
+      <div class="line add">+       "funding": {</div>
+      <div class="line add">+         "url": "https://github.com/sponsors/panva"</div>
+      <div class="line add">+       }</div>
+      <div class="line add">+     },</div>
+      <div class="line add">+     "node_modules/json-schema-traverse": {</div>
+      <div class="line add">+       "version": "1.0.0",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/json-schema-traverse/-/json-schema-traverse-1.0.0.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-NM8/P9n3XjXhIZn1lLhkFaACTOURQXjWhV4BA/RnOv8xvgqtqpAX9IO4mRQxSx1Rlo4tqzeqb0sOlruaOy3dug==",</div>
+      <div class="line add">+       "license": "MIT"</div>
+      <div class="line add">+     },</div>
+      <div class="line add">+     "node_modules/json-schema-typed": {</div>
+      <div class="line add">+       "version": "8.0.2",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/json-schema-typed/-/json-schema-typed-8.0.2.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-fQhoXdcvc3V28x7C7BMs4P5+kNlgUURe2jmUT1T//oBRMDrqy1QPelJimwZGo7Hg9VPV3EQV5Bnq4hbFy2vetA==",</div>
+      <div class="line add">+       "license": "BSD-2-Clause"</div>
+      <div class="line ctx">  ...</div>
+      <div class="line add">+     "node_modules/path-key": {</div>
+      <div class="line add">+       "version": "3.1.1",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/path-key/-/path-key-3.1.1.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-ojmeN0qd+y0jszEtoY48r0Peq5dwMEkIlCOu6Q5f41lfkswXuKtYrhgoTpLnyIcHm24Uhqx+5Tqm2InSwLhE6Q==",</div>
+      <div class="line add">+       "license": "MIT",</div>
+      <div class="line add">+       "engines": {</div>
+      <div class="line add">+         "node": "&gt;=8"</div>
+      <div class="line add">+       }</div>
+      <div class="line add">+     },</div>
+      <div class="line ctx">  ...</div>
+      <div class="line add">+       }</div>
+      <div class="line add">+     },</div>
+      <div class="line add">+     "node_modules/pkce-challenge": {</div>
+      <div class="line add">+       "version": "5.0.2",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/pkce-challenge/-/pkce-challenge-5.0.2.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-vCc54+qyIfKC5e2UN28AZKElwqjLINgiIV3RKI8pDu93TjaAJoB3QrgMzEBouy8yOKsXVXdAinO1QArJf9x5WA==",</div>
+      <div class="line add">+       "license": "MIT",</div>
+      <div class="line add">+       "engines": {</div>
+      <div class="line add">+         "node": "&gt;=16.20.0"</div>
+      <div class="line ctx">  ...</div>
+      <div class="line add">+       }</div>
+      <div class="line add">+     },</div>
+      <div class="line add">+     "node_modules/require-from-string": {</div>
+      <div class="line add">+       "version": "2.0.2",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/require-from-string/-/require-from-string-2.0.2.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw==",</div>
+      <div class="line add">+       "license": "MIT",</div>
+      <div class="line add">+       "engines": {</div>
+      <div class="line add">+         "node": "&gt;=0.10.0"</div>
+      <div class="line ctx">  ...</div>
+      <div class="line add">+     },</div>
+      <div class="line add">+     "node_modules/shebang-command": {</div>
+      <div class="line add">+       "version": "2.0.0",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/shebang-command/-/shebang-command-2.0.0.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-kHxr2zZpYtdmrN1qDjrrX/Z1rR1kG8Dx+gkpK1G4eXmvXswmcE1hTWBWYUzlraYw1/yZp6YuDY77YtvbN0dmDA==",</div>
+      <div class="line add">+       "license": "MIT",</div>
+      <div class="line add">+       "dependencies": {</div>
+      <div class="line add">+         "shebang-regex": "^3.0.0"</div>
+      <div class="line add">+       },</div>
+      <div class="line add">+       "engines": {</div>
+      <div class="line add">+         "node": "&gt;=8"</div>
+      <div class="line add">+       }</div>
+      <div class="line add">+     },</div>
+      <div class="line add">+     "node_modules/shebang-regex": {</div>
+      <div class="line add">+       "version": "3.0.0",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/shebang-regex/-/shebang-regex-3.0.0.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-7++dFhtcx3353uBaq8DDR4NuxBetBzC7ZQOhmTQInHEd6bSrXdiEyzCvG07Z44UYdLShWUyXt5M/yhz8ekcb1A==",</div>
+      <div class="line add">+       "license": "MIT",</div>
+      <div class="line add">+       "engines": {</div>
+      <div class="line add">+         "node": "&gt;=8"</div>
+      <div class="line add">+       }</div>
+      <div class="line ctx">  ...</div>
+      <div class="line add">+     "node_modules/which": {</div>
+      <div class="line add">+       "version": "2.0.2",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/which/-/which-2.0.2.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA==",</div>
+      <div class="line add">+       "license": "ISC",</div>
+      <div class="line add">+       "dependencies": {</div>
+      <div class="line add">+         "isexe": "^2.0.0"</div>
+      <div class="line add">+       },</div>
+      <div class="line add">+       "bin": {</div>
+      <div class="line add">+         "node-which": "bin/node-which"</div>
+      <div class="line add">+       },</div>
+      <div class="line add">+       "engines": {</div>
+      <div class="line add">+         "node": "&gt;= 8"</div>
+      <div class="line add">+       }</div>
+      <div class="line add">+     },</div>
+      <div class="line ctx">  ...</div>
+      <div class="line add">+     },</div>
+      <div class="line add">+     "node_modules/zod": {</div>
+      <div class="line add">+       "version": "4.6.7",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/zod/-/zod-4.6.7.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==",</div>
+      <div class="line add">+       "license": "MIT",</div>
+      <div class="line add">+       "funding": {</div>
+      <div class="line add">+         "url": "https://github.com/sponsors/colinhacks"</div>
+      <div class="line add">+       }</div>
+      <div class="line add">+     },</div>
+      <div class="line add">+     "node_modules/zod-to-json-schema": {</div>
+      <div class="line add">+       "version": "3.25.2",</div>
+      <div class="line add">+       "resolved": "https://registry.npmjs.org/zod-to-json-schema/-/zod-to-json-schema-3.25.2.tgz",</div>
+      <div class="line add">+       "integrity": "sha512-O/PgfnpT1xKSDeQYSCfRI5Gy3hPf91mKVDuYLUHZJMiDFptvP41MSnWofm8dnCm0256ZNfZIM7DSzuSMAFnjHA==",</div>
+      <div class="line add">+       "license": "ISC",</div>
+      <div class="line add">+       "peerDependencies": {</div>
+      <div class="line add">+         "zod": "^3.25.28 || ^4"</div>
+      <div class="line add">+       }</div>
+    </div>
+
+    <div class="why">
+      <div class="why-card">
+        <h4>SDK do MCP</h4>
+        <p><code class="inline">@modelcontextprotocol/sdk</code> traz o <code class="inline">McpServer</code> (registra as Tools e fala JSON-RPC) e os transportes <code class="inline">StreamableHTTPServerTransport</code> (rede) e <code class="inline">StdioServerTransport</code> (processo local).</p>
+      </div>
+      <div class="why-card">
+        <h4>zod</h4>
+        <p>Cada Tool declara o que recebe como schema zod (<code class="inline">z.number().int().min(1).max(50)</code>): o SDK valida a entrada antes de chamar o código e envia o schema para a IA saber o que mandar.</p>
+      </div>
+      <div class="why-card">
+        <h4>O lock não se escreve à mão</h4>
+        <p>O <code class="inline">package-lock.json</code> é gerado pelo <code class="inline">npm install</code>; a árvore do SDK é grande.</p>
+      </div>
+      <div class="why-card">
+        <h4>Pegadinha do volume</h4>
+        <p>O <code class="inline">node_modules</code> vive no <code class="inline">nodemodules-volume</code>: depois do <code class="inline">npm install</code> é preciso recriar o volume e subir com <code class="inline">--build</code>, senão o container não enxerga o pacote.</p>
+      </div>
+    </div>
+
+    <div class="ok">
+      <strong><i class="fa-solid fa-circle-check"></i> Conferido:</strong>
+      <p><code class="inline">npm install</code> gerou o lock (sdk 1.32.2, zod 4.6.7). O volume NÃO foi recriado nem o container subiu.</p>
+    </div>
+  </div>
+
+  <!-- ETAPA 2 -->
+  <div class="entry" id="etapa-2">
+    <div class="entry-dot">2</div>
+    <div class="entry-date">Etapa 2 · Tool</div>
+    <h2>A Tool: a nova unidade de execução (createTool e loadTools)</h2>
+    <p class="sub">Assim como o Event do websocket e o Job do worker, o servidor MCP tem a sua unidade de execução: a Tool. Mesmo molde: uma fábrica que valida e um loader que lê a pasta.</p>
+
+    <div class="diff">
+      <div class="diff-head">src/utils/tool.js</div>
+      <div class="line add">+ /**</div>
+      <div class="line add">+  * Tool: a unidade de execução do entrypoint MCP (o equivalente do Job do worker e do Event do websocket).</div>
+      <div class="line add">+  * name: o identificador que a IA chama. description: o texto que a IA LÊ para decidir quando usar a tool:</div>
+      <div class="line add">+  * é o "prompt" da tool, então escreva o que ela faz, quando usar e o que devolve.</div>
+      <div class="line add">+  * input: o que a IA precisa enviar (schema zod; {} = não recebe nada).</div>
+      <div class="line add">+  * handle(args): faz o trabalho e devolve um objeto; o entrypoint o transforma em texto para a IA.</div>
+      <div class="line add">+  */</div>
+      <div class="line add">+ export function createTool({ name, description, input = {}, handle }) {</div>
+      <div class="line add">+     if (!name || typeof name !== 'string') {</div>
+      <div class="line add">+         throw new Error('Tool precisa receber um name válido.')</div>
+      <div class="line add">+     }</div>
+      <div class="line add">+ </div>
+      <div class="line add">+     if (!description || typeof description !== 'string') {</div>
+      <div class="line add">+         throw new Error(`Tool ${name} precisa de uma description: é ela que a IA lê para escolher a tool.`)</div>
+      <div class="line add">+     }</div>
+      <div class="line add">+ </div>
+      <div class="line add">+     if (typeof handle !== 'function') {</div>
+      <div class="line add">+         throw new Error(`Tool ${name} precisa receber um handle(args) válido.`)</div>
+      <div class="line add">+     }</div>
+      <div class="line add">+ </div>
+      <div class="line add">+     return { name, description, input, handle }</div>
+      <div class="line add">+ }</div>
+    </div>
+
+    <div class="diff">
+      <div class="diff-head">src/utils/loadTools.js</div>
+      <div class="line add">+ import fs from 'node:fs/promises'</div>
+      <div class="line add">+ import path from 'node:path'</div>
+      <div class="line add">+ import { pathToFileURL } from 'node:url'</div>
+      <div class="line add">+ </div>
+      <div class="line add">+ /**</div>
+      <div class="line add">+  * Lê app/Tools e devolve a lista de Tools. É o equivalente do loadEvents/loadJobs:</div>
+      <div class="line add">+  * o entrypoint não conhece nenhuma Tool; Tool nova = arquivo novo na pasta.</div>
+      <div class="line add">+  */</div>
+      <div class="line add">+ export default async function loadTools(toolsPath) {</div>
+      <div class="line add">+     const files = await fs.readdir(toolsPath)</div>
+      <div class="line add">+     const tools = {}</div>
+      <div class="line add">+ </div>
+      <div class="line add">+     for (const file of files) {</div>
+      <div class="line add">+         if (!file.endsWith('.js')) {</div>
+      <div class="line add">+             continue</div>
+      <div class="line add">+         }</div>
+      <div class="line add">+ </div>
+      <div class="line add">+         const toolModule = await import(pathToFileURL(path.join(toolsPath, file)).href)</div>
+      <div class="line add">+         const tool = toolModule.default</div>
+      <div class="line add">+ </div>
+      <div class="line add">+         if (!tool || typeof tool.handle !== 'function') {</div>
+      <div class="line add">+             continue</div>
+      <div class="line add">+         }</div>
+      <div class="line add">+ </div>
+      <div class="line add">+         if (tools[tool.name]) {</div>
+      <div class="line add">+             throw new Error(`Tool duplicada: ${tool.name} (${file})`)</div>
+      <div class="line add">+         }</div>
+      <div class="line add">+ </div>
+      <div class="line add">+         tools[tool.name] = tool</div>
+      <div class="line add">+     }</div>
+      <div class="line add">+ </div>
+      <div class="line add">+     return Object.values(tools)</div>
+      <div class="line add">+ }</div>
+    </div>
+
+    <div class="why">
+      <div class="why-card">
+        <h4>Controller, Event, Job, Command, Tool</h4>
+        <p>Cada entrypoint tem a sua unidade: o <code class="inline">_web.js</code> roda Controllers, o <code class="inline">_websocket.js</code> Events, o <code class="inline">_worker.js</code> Jobs, o <code class="inline">_command.js</code> Commands e o <code class="inline">_mcp.js</code> roda Tools.</p>
+      </div>
+      <div class="why-card">
+        <h4>description é obrigatória</h4>
+        <p>O <code class="inline">createTool</code> lança erro sem <code class="inline">description</code>: é o texto que a IA lê para decidir quando usar a Tool (o prompt dela). Tool sem descrição não é registrada.</p>
+      </div>
+      <div class="why-card">
+        <h4>handle devolve objeto</h4>
+        <p>A Tool só devolve dados; quem transforma em texto para a IA é o entrypoint.</p>
+      </div>
+      <div class="why-card">
+        <h4>Tool nova = arquivo novo</h4>
+        <p>O <code class="inline">loadTools</code> lê <code class="inline">app/Tools</code> e rejeita nome duplicado, como o <code class="inline">loadEvents</code> faz com os Events. O entrypoint não conhece nenhuma Tool.</p>
+      </div>
+    </div>
+
+    <div class="ok">
+      <strong><i class="fa-solid fa-circle-check"></i> Conferido:</strong>
+      <p><code class="inline">node --check</code> sem erro. O loader NÃO foi executado.</p>
+    </div>
+  </div>
+
+  <!-- ETAPA 3 -->
+  <div class="entry" id="etapa-3">
+    <div class="entry-dot">3</div>
+    <div class="entry-date">Etapa 3 · Tool</div>
+    <h2>As três Tools: ranking_do_chat, ultimas_mensagens e listar_tarefas</h2>
+    <p class="sub">Cada Tool é um arquivo em app/Tools. A regra de negócio fica fora dela (Service ou Model); a Tool só valida a entrada, chama e devolve.</p>
+
+    <div class="diff">
+      <div class="diff-head">src/app/Tools/RankingChatTool.js</div>
+      <div class="line add">+ import { createTool } from '../../utils/tool.js'</div>
+      <div class="line add">+ import ChatReportService from '../Services/ChatReportService.js'</div>
+      <div class="line add">+ </div>
+      <div class="line add">+ /**</div>
+      <div class="line add">+  * Reaproveita o MESMO Service do GET /api/relatorio: a regra de negócio é uma só,</div>
+      <div class="line add">+  * o controller HTTP e a Tool MCP são apenas duas portas de entrada para ela.</div>
+      <div class="line add">+  */</div>
+      <div class="line add">+ export default createTool({</div>
+      <div class="line add">+     name: 'ranking_do_chat',</div>
+      <div class="line add">+     description:</div>
+      <div class="line add">+         'Devolve o ranking do chat da turma: os 10 participantes que mais enviaram mensagens, ' +</div>
+      <div class="line add">+         'com o total de mensagens de cada um e a data da última. ' +</div>
+      <div class="line add">+         'Use quando perguntarem quem mais fala, quem é mais ativo, quem participa mais ou o placar do chat.',</div>
+      <div class="line add">+     handle: async () =&gt; ChatReportService.ranking()</div>
+      <div class="line add">+ })</div>
+    </div>
+
+    <div class="diff">
+      <div class="diff-head">src/app/Tools/UltimasMensagensTool.js</div>
+      <div class="line add">+ import { z } from 'zod'</div>
+      <div class="line add">+ import { createTool } from '../../utils/tool.js'</div>
+      <div class="line add">+ import MessageModel from '../Models/MessageModel.js'</div>
+      <div class="line add">+ </div>
+      <div class="line add">+ export default createTool({</div>
+      <div class="line add">+     name: 'ultimas_mensagens',</div>
+      <div class="line add">+     description:</div>
+      <div class="line add">+         'Lista as mensagens mais recentes gravadas no chat da turma (autor, texto e horário), da mais nova para a mais antiga. ' +</div>
+      <div class="line add">+         'Use quando perguntarem o que foi dito no chat, o que a turma falou por último ou se alguém mandou determinada mensagem. ' +</div>
+      <div class="line add">+         'Opcionalmente filtra por autor.',</div>
+      <div class="line add">+     input: {</div>
+      <div class="line add">+         limite: z.number().int().min(1).max(50).default(10).describe('Quantas mensagens devolver (1 a 50). Padrão: 10.'),</div>
+      <div class="line add">+         autor: z.string().optional().describe('Nome exato do autor, para ver só as mensagens dele. Se omitido, traz de todos.')</div>
+      <div class="line add">+     },</div>
+      <div class="line add">+     handle: async ({ limite, autor }) =&gt; {</div>
+      <div class="line add">+         const where = {}</div>
+      <div class="line add">+ </div>
+      <div class="line add">+         if (autor) {</div>
+      <div class="line add">+             where.name = autor</div>
+      <div class="line add">+         }</div>
+      <div class="line add">+ </div>
+      <div class="line add">+         const messages = await MessageModel.findAll({</div>
+      <div class="line add">+             where,</div>
+      <div class="line add">+             order: [['date', 'DESC']],</div>
+      <div class="line add">+             limit: limite,</div>
+      <div class="line add">+             attributes: ['name', 'message', 'date']</div>
+      <div class="line add">+         })</div>
+      <div class="line add">+ </div>
+      <div class="line add">+         return messages.map((message) =&gt; message.toJSON())</div>
+      <div class="line add">+     }</div>
+      <div class="line add">+ })</div>
+    </div>
+
+    <div class="diff">
+      <div class="diff-head">src/app/Tools/ListarTarefasTool.js</div>
+      <div class="line add">+ import { z } from 'zod'</div>
+      <div class="line add">+ import { createTool } from '../../utils/tool.js'</div>
+      <div class="line add">+ import TaskModel from '../Models/TaskModel.js'</div>
+      <div class="line add">+ </div>
+      <div class="line add">+ export default createTool({</div>
+      <div class="line add">+     name: 'listar_tarefas',</div>
+      <div class="line add">+     description:</div>
+      <div class="line add">+         'Lista as tarefas (to-do) cadastradas no sistema, com nome e se já foram concluídas. ' +</div>
+      <div class="line add">+         'Use quando perguntarem o que há para fazer, o que está pendente ou o que já foi concluído. ' +</div>
+      <div class="line add">+         'Só leitura: não cria nem altera tarefas.',</div>
+      <div class="line add">+     input: {</div>
+      <div class="line add">+         status: z</div>
+      <div class="line add">+             .enum(['todas', 'pendentes', 'concluidas'])</div>
+      <div class="line add">+             .default('todas')</div>
+      <div class="line add">+             .describe('Filtro: "pendentes" (não concluídas), "concluidas" ou "todas" (padrão).')</div>
+      <div class="line add">+     },</div>
+      <div class="line add">+     handle: async ({ status }) =&gt; {</div>
+      <div class="line add">+         const where = {}</div>
+      <div class="line add">+ </div>
+      <div class="line add">+         if (status === 'pendentes') {</div>
+      <div class="line add">+             where.is_done = false</div>
+      <div class="line add">+         }</div>
+      <div class="line add">+ </div>
+      <div class="line add">+         if (status === 'concluidas') {</div>
+      <div class="line add">+             where.is_done = true</div>
+      <div class="line add">+         }</div>
+      <div class="line add">+ </div>
+      <div class="line add">+         const tasks = await TaskModel.findAll({</div>
+      <div class="line add">+             where,</div>
+      <div class="line add">+             order: [['id', 'DESC']],</div>
+      <div class="line add">+             limit: 50,</div>
+      <div class="line add">+             attributes: ['id', 'name', 'is_done']</div>
+      <div class="line add">+         })</div>
+      <div class="line add">+ </div>
+      <div class="line add">+         return tasks.map((task) =&gt; task.toJSON())</div>
+      <div class="line add">+     }</div>
+      <div class="line add">+ })</div>
+    </div>
+
+    <div class="why">
+      <div class="why-card">
+        <h4>Uma regra, duas portas</h4>
+        <p>A <code class="inline">ranking_do_chat</code> chama o <code class="inline">ChatReportService.ranking()</code>, o MESMO do <code class="inline">GET /api/relatorio</code> (Aula 11): o Controller HTTP e a Tool MCP são duas portas de entrada para a mesma regra.</p>
+      </div>
+      <div class="why-card">
+        <h4>description é o prompt da Tool</h4>
+        <p>Cada uma diz o que faz, QUANDO usar (palavras-chave como "quem mais fala", "pendente", "o que foi dito") e o que devolve. É assim que a IA escolhe entre elas.</p>
+      </div>
+      <div class="why-card">
+        <h4>Argumentos descritos</h4>
+        <p><code class="inline">limite</code>, <code class="inline">autor</code> e <code class="inline">status</code> têm schema zod com <code class="inline">.describe()</code>: a IA lê a descrição de cada argumento também.</p>
+      </div>
+      <div class="why-card">
+        <h4>Só leitura</h4>
+        <p>As três só consultam. A <code class="inline">listar_tarefas</code> avisa na description que não cria nem altera: o que a Tool NÃO faz também orienta a IA.</p>
+      </div>
+    </div>
+
+    <div class="ok">
+      <strong><i class="fa-solid fa-circle-check"></i> Conferido:</strong>
+      <p><code class="inline">node --check</code> sem erro nas três. Banco e consultas NÃO foram acionados.</p>
+    </div>
+  </div>
+
+  <!-- ETAPA 4 -->
+  <div class="entry" id="etapa-4">
+    <div class="entry-dot">4</div>
+    <div class="entry-date">Etapa 4 · Entrypoint</div>
+    <h2>_mcp.js: o servidor MCP, mais um entrypoint do projeto</h2>
+    <p class="sub">Mesmo molde do _websocket.js: commander para os argumentos, loader para as unidades e uma porta de entrada. Dois transportes: http (rede) e stdio (o harness sobe o processo).</p>
+
+    <div class="diff">
+      <div class="diff-head">src/_mcp.js</div>
+      <div class="line add">+ import { Command } from 'commander'</div>
+      <div class="line add">+ import express from 'express'</div>
+      <div class="line add">+ import path from 'node:path'</div>
+      <div class="line add">+ import { fileURLToPath } from 'node:url'</div>
+      <div class="line add">+ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'</div>
+      <div class="line add">+ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'</div>
+      <div class="line add">+ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'</div>
+      <div class="line add">+ import loadTools from './utils/loadTools.js'</div>
+      <div class="line add">+ </div>
+      <div class="line add">+ const __filename = fileURLToPath(import.meta.url)</div>
+      <div class="line add">+ const __dirname = path.dirname(__filename)</div>
+      <div class="line add">+ </div>
+      <div class="line add">+ const program = new Command()</div>
+      <div class="line add">+ </div>
+      <div class="line add">+ program</div>
+      <div class="line add">+     .name('mcp')</div>
+      <div class="line add">+     .description('Servidor MCP: expõe as Tools da aplicação para uma IA (agente) usar')</div>
+      <div class="line add">+     .option('--transport &lt;transport&gt;', 'Como a IA conecta: "http" (rede) ou "stdio" (processo local)')</div>
+      <div class="line add">+     .option('--port &lt;port&gt;', 'Porta do servidor MCP (só no transporte http)')</div>
+      <div class="line add">+     .parse(process.argv)</div>
+      <div class="line add">+ </div>
+      <div class="line add">+ const options = program.opts()</div>
+      <div class="line add">+ const transport = options.transport || 'http'</div>
+      <div class="line add">+ const port = Number(options.port || 3003)</div>
+      <div class="line add">+ </div>
+      <div class="line add">+ const tools = await loadTools(path.join(__dirname, 'app', 'Tools'))</div>
+      <div class="line add">+ </div>
+      <div class="line add">+ if (tools.length === 0) {</div>
+      <div class="line add">+     console.warn('Atenção: nenhuma Tool registrada em app/Tools')</div>
+      <div class="line add">+ }</div>
+      <div class="line add">+ </div>
+      <div class="line add">+ // stdio usa a saída padrão para o protocolo: log só no stderr</div>
+      <div class="line add">+ const log = (...args) =&gt; console.error(...args)</div>
+      <div class="line add">+ </div>
+      <div class="line add">+ // Monta o servidor MCP e registra cada Tool: o entrypoint só repassa name, description e input</div>
+      <div class="line add">+ const createServer = () =&gt; {</div>
+      <div class="line add">+     const server = new McpServer({ name: 'unifaat-fe', version: '1.0.0' })</div>
+      <div class="line add">+ </div>
+      <div class="line add">+     for (const tool of tools) {</div>
+      <div class="line add">+         server.registerTool(</div>
+      <div class="line add">+             tool.name,</div>
+      <div class="line add">+             { description: tool.description, inputSchema: tool.input },</div>
+      <div class="line add">+             async (args) =&gt; {</div>
+      <div class="line add">+                 try {</div>
+      <div class="line add">+                     const result = await tool.handle(args)</div>
+      <div class="line add">+                     return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] }</div>
+      <div class="line add">+                 } catch (error) {</div>
+      <div class="line add">+                     log(`Erro na Tool ${tool.name}:`, error)</div>
+      <div class="line add">+                     return { isError: true, content: [{ type: 'text', text: `Erro ao executar ${tool.name}: ${error.message}` }] }</div>
+      <div class="line add">+                 }</div>
+      <div class="line add">+             }</div>
+      <div class="line add">+         )</div>
+      <div class="line add">+     }</div>
+      <div class="line add">+ </div>
+      <div class="line add">+     return server</div>
+      <div class="line add">+ }</div>
+      <div class="line add">+ </div>
+      <div class="line add">+ if (transport === 'stdio') {</div>
+      <div class="line add">+     await createServer().connect(new StdioServerTransport())</div>
+      <div class="line add">+     log(`MCP (stdio) pronto com ${tools.length} tools`)</div>
+      <div class="line add">+ } else {</div>
+      <div class="line add">+     const app = express()</div>
+      <div class="line add">+     app.use(express.json())</div>
+      <div class="line add">+ </div>
+      <div class="line add">+     // Um endpoint só: a IA faz POST /mcp com cada chamada (JSON-RPC). Sem sessão: cada chamada é independente</div>
+      <div class="line add">+     app.post('/mcp', async (request, response) =&gt; {</div>
+      <div class="line add">+         const server = createServer()</div>
+      <div class="line add">+         const httpTransport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined })</div>
+      <div class="line add">+ </div>
+      <div class="line add">+         response.on('close', () =&gt; {</div>
+      <div class="line add">+             httpTransport.close()</div>
+      <div class="line add">+             server.close()</div>
+      <div class="line add">+         })</div>
+      <div class="line add">+ </div>
+      <div class="line add">+         await server.connect(httpTransport)</div>
+      <div class="line add">+         await httpTransport.handleRequest(request, response, request.body)</div>
+      <div class="line add">+     })</div>
+      <div class="line add">+ </div>
+      <div class="line add">+     // Sem sessão não há stream aberto pelo servidor: GET e DELETE não se aplicam</div>
+      <div class="line add">+     app.all('/mcp', (request, response) =&gt; {</div>
+      <div class="line add">+         response.status(405).json({ jsonrpc: '2.0', error: { code: -32000, message: 'Método não permitido' }, id: null })</div>
+      <div class="line add">+     })</div>
+      <div class="line add">+ </div>
+      <div class="line add">+     app.listen(port, () =&gt; log(`MCP (http) pronto com ${tools.length} tools em http://0.0.0.0:${port}/mcp`))</div>
+      <div class="line add">+ }</div>
+    </div>
+
+    <div class="why">
+      <div class="why-card">
+        <h4>Passivo</h4>
+        <p>O servidor não decide nada: só responde ao tools/list (o que sabe fazer) e ao tools/call (executa). Quem escolhe a Tool é o agente.</p>
+      </div>
+      <div class="why-card">
+        <h4>loadTools e registerTool</h4>
+        <p>O entrypoint lê as Tools e registra cada uma repassando <code class="inline">name</code>, <code class="inline">description</code> e <code class="inline">input</code>; não conhece nenhuma.</p>
+      </div>
+      <div class="why-card">
+        <h4>Erro vira resultado</h4>
+        <p>Falha na Tool devolve <code class="inline">isError: true</code> com a mensagem: a IA lê e pode se corrigir, e o servidor não cai.</p>
+      </div>
+      <div class="why-card">
+        <h4>http sem sessão</h4>
+        <p><code class="inline">POST /mcp</code> cria um <code class="inline">McpServer</code> e um transporte por chamada (<code class="inline">sessionIdGenerator: undefined</code>): cada requisição é independente. GET e DELETE devolvem 405.</p>
+      </div>
+      <div class="why-card">
+        <h4>stdio e o log</h4>
+        <p>No stdio a saída padrão é o canal do protocolo, então o log vai só para o <code class="inline">stderr</code>.</p>
+      </div>
+    </div>
+
+    <div class="ok">
+      <strong><i class="fa-solid fa-circle-check"></i> Conferido:</strong>
+      <p><code class="inline">node --check</code> sem erro. O servidor NÃO foi iniciado e nenhum client chamou o MCP.</p>
+    </div>
+  </div>
+
+  <!-- ETAPA 5 -->
+  <div class="entry" id="etapa-5">
+    <div class="entry-dot">5</div>
+    <div class="entry-date">Etapa 5 · Docker</div>
+    <h2>O container nodemcp: Dockerfile e docker-compose</h2>
+    <p class="sub">Mais um container, com o molde do nodewebsocket: instala as dependências no build, recebe o código pelo volume e liga o servidor MCP na porta 3003.</p>
+
+    <div class="diff">
+      <div class="diff-head">docker/node-mcp/Dockerfile</div>
+      <div class="line add">+ # Usa imagem oficial do Node 25</div>
+      <div class="line add">+ FROM node:25</div>
+      <div class="line add">+ </div>
+      <div class="line add">+ # Entra de trabalho</div>
+      <div class="line add">+ WORKDIR /app</div>
+      <div class="line add">+ </div>
+      <div class="line add">+ # Copia arquivos necessários para instalar as dependencia node_modules EM TEMPO DE BUILD</div>
+      <div class="line add">+ COPY src/package*.json ./</div>
+      <div class="line add">+ COPY src/_mcp.js ./</div>
+      <div class="line add">+ # O resto do código (app/Tools, app/Models, database/connections, utils...) entra pelo volume ./src:/app do compose</div>
+      <div class="line add">+ </div>
+      <div class="line add">+ # Instala dependências + nodemon para "ouvir" as mudanças</div>
+      <div class="line add">+ RUN npm install -g nodemon &amp;&amp; npm install</div>
+      <div class="line add">+ </div>
+      <div class="line add">+ # A porta é publicada no docker compose: é por ela que o harness (Claude, Cursor...) chega no MCP</div>
+      <div class="line add">+ </div>
+      <div class="line add">+ # Os argumentos (--transport, --port) vêm do "command" do compose e entram depois do script</div>
+      <div class="line add">+ ENTRYPOINT ["nodemon", "_mcp.js"]</div>
+    </div>
+
+    <div class="diff">
+      <div class="diff-head">docker-compose.yml</div>
+      <div class="line ctx">          aliases:</div>
+      <div class="line ctx">            - nodewebsocket_host</div>
+      <div class="line add">+ </div>
+      <div class="line add">+   #NODE MCP</div>
+      <div class="line add">+   nodemcp-container:</div>
+      <div class="line add">+     build:</div>
+      <div class="line add">+       context: .</div>
+      <div class="line add">+       dockerfile: docker/node-mcp/Dockerfile</div>
+      <div class="line add">+     # Argumentos do entrypoint: como a IA conecta (http) e a porta dentro do container</div>
+      <div class="line add">+     command: ["--transport", "http", "--port", "3003"]</div>
+      <div class="line add">+     env_file:</div>
+      <div class="line add">+       - .env</div>
+      <div class="line add">+       - .env.docker</div>
+      <div class="line add">+     volumes:</div>
+      <div class="line add">+       - ./src:/app</div>
+      <div class="line add">+       - nodemodules-volume:/app/node_modules</div>
+      <div class="line add">+     depends_on:</div>
+      <div class="line add">+       - postgres-container</div>
+      <div class="line add">+     environment:</div>
+      <div class="line add">+       POSTGRES_HOST: postgres_host</div>
+      <div class="line add">+       POSTGRES_PORT: 5432</div>
+      <div class="line add">+     ports:</div>
+      <div class="line add">+       - "${MCP_PORT:-3003}:3003"   # o harness (Claude, Cursor...) conecta em http://localhost:3003/mcp</div>
+      <div class="line add">+     restart: unless-stopped</div>
+      <div class="line add">+     networks:</div>
+      <div class="line add">+       data-network:   # só precisa do banco; a porta publicada é o que a IA enxerga</div>
+      <div class="line add">+         aliases:</div>
+      <div class="line add">+           - nodemcp_host</div>
+      <div class="line ctx"></div>
+      <div class="line ctx">    #NODE VITE HMR</div>
+    </div>
+
+    <div class="why">
+      <div class="why-card">
+        <h4>Molde do websocket</h4>
+        <p>O Dockerfile instala o <code class="inline">nodemon</code> e o <code class="inline">npm install</code>; o código entra pelo volume <code class="inline">./src:/app</code> e o <code class="inline">node_modules</code> pelo <code class="inline">nodemodules-volume</code>.</p>
+      </div>
+      <div class="why-card">
+        <h4>Argumentos no compose</h4>
+        <p>O <code class="inline">command</code> (<code class="inline">--transport http --port 3003</code>) entra depois do <code class="inline">ENTRYPOINT ["nodemon", "_mcp.js"]</code>: o mesmo container serve http ou stdio.</p>
+      </div>
+      <div class="why-card">
+        <h4>Só a rede de dados</h4>
+        <p>O <code class="inline">nodemcp</code> só precisa do banco: fica na <code class="inline">data-network</code> (alias <code class="inline">nodemcp_host</code>) e depende do postgres. Não está na <code class="inline">edge-network</code>.</p>
+      </div>
+      <div class="why-card">
+        <h4>Fora do nginx de propósito</h4>
+        <p>A IA chega direto pela porta publicada. Para um provider externo (ChatGPT, Claude web) seria preciso uma URL HTTPS pública, e aí o nginx ou um túnel entrariam, com autenticação.</p>
+      </div>
+      <div class="why-card">
+        <h4>Sem autenticação</h4>
+        <p>O servidor atual só atende localhost. Expor sem token deixa qualquer um chamar as Tools.</p>
+      </div>
+    </div>
+
+    <div class="ok">
+      <strong><i class="fa-solid fa-circle-check"></i> Conferido:</strong>
+      <p>YAML do compose válido (PyYAML). <code class="inline">docker compose up</code> NÃO foi executado.</p>
+    </div>
+  </div>
+
+  <!-- ETAPA 6 -->
+  <div class="entry" id="etapa-6">
+    <div class="entry-dot">6</div>
+    <div class="entry-date">Etapa 6 · Docker</div>
+    <h2>A porta 3003 e a variável MCP_PORT</h2>
+    <p class="sub">O harness conecta em http://localhost:3003/mcp. A porta é publicada no host por uma variável com padrão, como o Redis e o Grafana.</p>
+
+    <div class="diff">
+      <div class="diff-head">.env.example</div>
+      <div class="line ctx">  GRAFANA_PASSWORD=admin</div>
+      <div class="line add">+ </div>
+      <div class="line add">+ # Porta do servidor MCP publicada no host (padrão 3003): http://localhost:3003/mcp</div>
+      <div class="line add">+ MCP_PORT=3003</div>
+    </div>
+
+    <div class="why">
+      <div class="why-card">
+        <h4>3003 dentro e fora</h4>
+        <p>O container escuta <code class="inline">3003</code> (o <code class="inline">--port</code>) e o compose publica <code class="inline">${MCP_PORT:-3003}:3003</code>: se o <code class="inline">.env</code> não definir, vale 3003.</p>
+      </div>
+      <div class="why-card">
+        <h4>Mapa de portas</h4>
+        <p>8080 nginx · 3000 nodeweb · 3001 websocket · <code class="inline">3003 mcp</code> · 6789→5432 postgres · 6375→6379 redis · 5672/15672 rabbit · 9090 prometheus · 3002 grafana · 5172 vite.</p>
+      </div>
+      <div class="why-card">
+        <h4>Conectar no harness</h4>
+        <p><code class="inline">claude mcp add --transport http unifaat http://localhost:3003/mcp</code>. Pelo stdio: <code class="inline">claude mcp add unifaat -- node /caminho/src/_mcp.js --transport stdio</code> (precisa de <code class="inline">POSTGRES_HOST=localhost</code> e porta 6789).</p>
+      </div>
+      <div class="why-card">
+        <h4>Fora do diagrama por enquanto</h4>
+        <p>A caixa nodemcp e o chip 3003 ainda NÃO estão no diagrama da rede Docker (aulas/rede-docker).</p>
+      </div>
+    </div>
+
+    <div class="ok">
+      <strong><i class="fa-solid fa-circle-check"></i> Conferido:</strong>
+      <p><code class="inline">.env.example</code> conferido. A porta NÃO foi testada (Docker não subiu).</p>
+    </div>
+  </div>
+
+  <!-- ETAPA 7 -->
+  <div class="entry" id="etapa-7">
+    <div class="entry-dot">7</div>
+    <div class="entry-date">Etapa 7 · Timeline</div>
+    <h2>Os botões da Aula 12 na timeline</h2>
+    <p class="sub">A linha da Aula 12 ganha slides, slide pdf, briefing, raio-x e o botão do TF (que abre o README em aulas/12 no GitHub).</p>
+
+    <div class="diff">
+      <div class="diff-head">index.html</div>
+      <div class="line ctx">        &lt;/li&gt;</div>
+      <div class="line rem">-       &lt;li class="row next atual"&gt;&lt;time class="when"&gt;&lt;strong&gt;23&lt;/strong&gt;&lt;span&gt;NOV&lt;/span&gt;&lt;/time&gt;&lt;span class="dot"&gt;&lt;/span&gt;</div>
+      <div class="line add">+       &lt;li class="row done"&gt;&lt;time class="when"&gt;&lt;strong&gt;23&lt;/strong&gt;&lt;span&gt;NOV&lt;/span&gt;&lt;/time&gt;&lt;span class="dot"&gt;&lt;/span&gt;</div>
+      <div class="line ctx">          &lt;div class="card"&gt;</div>
+      <div class="line rem">-           &lt;span class="selo"&gt;aula atual&lt;/span&gt;</div>
+      <div class="line ctx">            &lt;span class="num"&gt;11&lt;/span&gt;</div>
+      <div class="line ctx">  ...</div>
+      <div class="line ctx">        &lt;/li&gt;</div>
+      <div class="line rem">-       &lt;li class="row soon"&gt;&lt;time class="when"&gt;&lt;strong&gt;30&lt;/strong&gt;&lt;span&gt;NOV&lt;/span&gt;&lt;/time&gt;&lt;span class="dot"&gt;&lt;/span&gt;</div>
+      <div class="line add">+       &lt;li class="row next atual"&gt;&lt;time class="when"&gt;&lt;strong&gt;30&lt;/strong&gt;&lt;span&gt;NOV&lt;/span&gt;&lt;/time&gt;&lt;span class="dot"&gt;&lt;/span&gt;</div>
+      <div class="line ctx">          &lt;div class="card"&gt;</div>
+      <div class="line add">+           &lt;span class="selo"&gt;aula atual&lt;/span&gt;</div>
+      <div class="line ctx">            &lt;span class="num"&gt;12&lt;/span&gt;</div>
+      <div class="line rem">-           &lt;div class="info"&gt;&lt;p class="title"&gt;IA e MCP&lt;/p&gt;&lt;/div&gt;</div>
+      <div class="line rem">-           &lt;span class="chip"&gt;em breve&lt;/span&gt;</div>
+      <div class="line add">+           &lt;div class="info"&gt;&lt;p class="title"&gt;IA e Servidor MCP&lt;/p&gt;&lt;p class="desc"&gt;Automação não é IA e a IA não nivela o conhecimento; LLMs e provedores; harness, agentes, skills e artefatos; protocolos ACP e MCP; servidor MCP no projeto (Tools, Docker, porta 3003) e HTTPS para provedor externo.&lt;/p&gt;&lt;/div&gt;</div>
+      <div class="line add">+           &lt;div class="chips"&gt;&lt;a class="chip primary" target="_blank" rel="noopener" href="aulas/12/slide/index.html"&gt;slides →&lt;/a&gt;&lt;a class="chip" href="aulas/12/%5BFE%5D%20%5B12%5D%20IA%20e%20Servidor%20MCP.pdf" download="[FE] [12] IA e Servidor MCP.pdf" target="_blank" rel="noopener"&gt;slide pdf ↓&lt;/a&gt;&lt;a class="chip" target="_blank" rel="noopener" href="aulas/12/briefing/index.html"&gt;briefing →&lt;/a&gt;&lt;a class="chip" target="_blank" rel="noopener" href="aulas/12/raio-x/index.html"&gt;raio-x →&lt;/a&gt;&lt;a class="chip tf" href="https://github.com/luan-tavares/unifaat-2026-frontend/tree/main/aulas/12" target="_blank" rel="noopener"&gt;tf 12 · prazo a definir →&lt;/a&gt;&lt;/div&gt;</div>
+      <div class="line ctx">          &lt;/div&gt;</div>
+    </div>
+
+    <div class="why">
+      <div class="why-card">
+        <h4>Um raio-x por aula</h4>
+        <p>O botão aponta para aulas/12/raio-x/index.html, o arquivo único que cresce a cada mudança de código da aula.</p>
+      </div>
+      <div class="why-card">
+        <h4>TF = README</h4>
+        <p>O botão do TF aponta para o diretório aulas/12 no GitHub, onde o README.md é a descrição; o prazo ainda está a definir.</p>
+      </div>
+    </div>
+
+    <div class="ok">
+      <strong><i class="fa-solid fa-circle-check"></i> Conferido:</strong>
+      <p>Links conferidos no <code class="inline">index.html</code>; o site publicado só muda quando o Luan mandar publicar.</p>
+    </div>
+  </div>
+
+</div>
+</main>
+
+<footer>
+  Aula 12 — IA e Servidor MCP · Frontend 2026.2 · Raio-X do Código (timeline viva — novas etapas entram aqui embaixo)
+</footer>
+
+<script src="../../../assets/raio-x.js"></script>
+</body>
+</html>

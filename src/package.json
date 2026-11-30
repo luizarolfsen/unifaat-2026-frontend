@@ -11,6 +11,7 @@
   "description": "",
   "dependencies": {
     "@fortawesome/fontawesome-free": "^7.3.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "amqplib": "^2.2.0",
     "axios": "^1.20.0",
     "bcrypt": "^6.0.0",
@@ -31,7 +32,8 @@
     "sequelize": "^6.37.8",
     "socket.io": "^4.8.4",
     "socket.io-client": "^4.8.4",
-    "swagger-ui-express": "^5.0.1"
+    "swagger-ui-express": "^5.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",
